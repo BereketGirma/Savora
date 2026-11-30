@@ -1,3 +1,4 @@
+import { accountBalanceMinor } from '@savora/finance-core';
 import type { Account, Category, SavingsGoal, Transaction } from '@savora/finance-models';
 import type { FinanceDataset } from '../services/finance-dataset';
 
@@ -154,8 +155,12 @@ export const demoDataset: FinanceDataset = {
   source: 'demo',
   currency: CURRENCY,
   month: '2026-11',
-  accounts,
+  accounts: accounts.map((account) => ({
+    ...account,
+    balanceMinor: accountBalanceMinor(account, transactions),
+  })),
   categories,
   transactions,
   goals,
+  excludedOtherCurrencyCount: 0,
 };

@@ -1,16 +1,40 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { DatabaseGate } from '@/components/DatabaseGate';
+import { DatabaseProvider } from '@/hooks/database-context';
 import { colors } from '@/theme';
 
 export default function RootLayout() {
   return (
-    <>
+    <DatabaseProvider>
       <StatusBar style="dark" />
-      <Stack
-        screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}
-      >
-        <Stack.Screen name="(tabs)" />
-      </Stack>
-    </>
+      <DatabaseGate>
+        <Stack
+          screenOptions={{
+            contentStyle: { backgroundColor: colors.background },
+            headerTintColor: colors.accent,
+            headerTitleStyle: { color: colors.text },
+            headerStyle: { backgroundColor: colors.surface },
+          }}
+        >
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="account-form" options={{ presentation: 'modal', title: 'Account' }} />
+          <Stack.Screen
+            name="transaction-form"
+            options={{ presentation: 'modal', title: 'Transaction' }}
+          />
+          <Stack.Screen
+            name="transfer-form"
+            options={{ presentation: 'modal', title: 'Transfer' }}
+          />
+          <Stack.Screen name="categories" options={{ title: 'Categories' }} />
+          <Stack.Screen
+            name="category-form"
+            options={{ presentation: 'modal', title: 'Category' }}
+          />
+          <Stack.Screen name="import" options={{ title: 'Import CSV' }} />
+        </Stack>
+      </DatabaseGate>
+    </DatabaseProvider>
   );
 }

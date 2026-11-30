@@ -1,13 +1,19 @@
 import Constants from 'expo-constants';
-import { StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { Alert, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
+import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
+import { ListRow } from '@/components/ListRow';
 import { Screen } from '@/components/Screen';
 import { SectionHeader } from '@/components/SectionHeader';
+import { useDatabase } from '@/hooks/database-context';
+import { useQuery } from '@/hooks/use-query';
 import { colors, spacing } from '@/theme';
 
 const PRIVACY_FACTS = [
-  'Your financial data stays on this device.',
+  'Your financial data stays on this device, in an encrypted database.',
   'No analytics, tracking, or advertising SDKs.',
   'No cloud AI services receive your data.',
   'Bank connections, when added, will be optional and require your explicit approval.',
@@ -15,6 +21,33 @@ const PRIVACY_FACTS = [
 
 export default function SettingsScreen() {
   const version = Constants.expoConfig?.version ?? 'unknown';
+  const { state, resetAllData } = useDatabase();
+  const counts = useQuery(
+    async (repos) => ({
+      accounts: (await repos.accounts.list()).length,
+      transactions: await repos.transactions.count(),
+    }),
+    [],
+  );
+  const [deleting, setDeleting] = useState(false);
+  const cipherVersion = state.status === 'ready' ? state.database.cipherVersion : null;
+
+  const confirmDeleteAll = () =>
+    Alert.alert(
+      'Delete all local data?',
+      'This permanently erases every account, transaction, category, and saved import format on this device, along with the encryption key. This cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete everything',
+          style: 'destructive',
+          onPress: () => {
+            setDeleting(true);
+            void resetAllData().finally(() => setDeleting(false));
+          },
+        },
+      ],
+    );
 
   return (
     <Screen title="Settings" subtitle="Privacy, data, and preferences">
@@ -29,18 +62,47 @@ export default function SettingsScreen() {
 
       <SectionHeader title="Data on this device" />
       <Card>
-        <AppText>No financial data is stored yet.</AppText>
-        <AppText variant="caption" color="textMuted">
-          Encrypted local storage, data export, and deletion controls are planned for the next
-          phase.
+        <AppText variant="bodyStrong">
+          {cipherVersion ? 'Encrypted with SQLCipher' : 'Encryption status unavailable'}
         </AppText>
+        <AppText variant="caption" color="textMuted">
+          {cipherVersion
+            ? `SQLCipher ${cipherVersion} · 256-bit key kept in the device's secure storage and never backed up.`
+            : 'The database is not open.'}
+        </AppText>
+        {counts.data ? (
+          <AppText variant="caption" color="textMuted">
+            {counts.data.accounts} account{counts.data.accounts === 1 ? '' : 's'} ·{' '}
+            {counts.data.transactions} transaction{counts.data.transactions === 1 ? '' : 's'}
+          </AppText>
+        ) : null}
       </Card>
+      <Card style={styles.list}>
+        <ListRow
+          title="Categories"
+          subtitle="Rename, add, or mark as essential"
+          onPress={() => router.push('/categories')}
+        />
+        <ListRow
+          title="Import CSV"
+          subtitle="Add transactions from a bank export"
+          onPress={() => router.push('/import')}
+          divider
+        />
+      </Card>
+      <Button
+        label={deleting ? 'Deleting…' : 'Delete all local data'}
+        variant="destructive"
+        onPress={confirmDeleteAll}
+        disabled={deleting}
+        block
+      />
 
       <SectionHeader title="About" />
       <Card>
         <AppText>Savora {version}</AppText>
         <AppText variant="caption" color="textMuted">
-          Phase 1 preview build
+          Offline financial management preview
         </AppText>
       </Card>
     </Screen>
@@ -50,4 +112,5 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   row: { paddingVertical: spacing.sm },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  list: { gap: 0, paddingVertical: spacing.xs },
 });

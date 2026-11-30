@@ -3,16 +3,44 @@
 Savora handles highly sensitive data. Every feature must fit this model. Any change that sends
 data off the device must update this document **before** it ships.
 
-## Current state (Phase 1)
+## Current state (Phase 2)
 
-| Question                                       | Answer                                                                                                                                                                     |
-| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| What financial data is stored?                 | **None.** There is no database yet.                                                                                                                                        |
-| Is anything encrypted?                         | **Not applicable yet.** No financial data is persisted. Savora makes no encryption claims until encryption is implemented and tested (Phase 2).                            |
-| What leaves the device?                        | **Nothing** from the app. (In development, the Expo dev server serves the JS bundle to your device over your local network. That is a development tool, not app behavior.) |
-| Analytics, telemetry, crash reporting, or ads? | None. None of these SDKs are installed.                                                                                                                                    |
-| AI services?                                   | None.                                                                                                                                                                      |
-| Demo data                                      | Fictional, in-memory, opt-in, and always shown under a "DEMO DATA" banner. Never persisted.                                                                                |
+| Question                                       | Answer                                                                                                                                                                                                                                               |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| What financial data is stored?                 | Accounts, transactions, categories, and saved CSV column formats, in a local SQLite database on the device.                                                                                                                                          |
+| Is it encrypted?                               | **Yes.** SQLCipher with a random 256-bit key. See "Encryption" below for how this was verified.                                                                                                                                                      |
+| Where is the key?                              | `expo-secure-store` (iOS Keychain / Android Keystore-backed), `WHEN_UNLOCKED_THIS_DEVICE_ONLY`. It is never written to logs, files, or the database.                                                                                                 |
+| What leaves the device?                        | **Nothing** from the app. CSV files are read locally, and the picker's cached copy is deleted right after reading. (In development, the Expo dev server serves the JS bundle over your local network. That is a development tool, not app behavior.) |
+| Backups                                        | Android Auto Backup is disabled for the app. iOS device backups may include the **encrypted** database file; the key is device-only and is not restored to other devices.                                                                            |
+| Analytics, telemetry, crash reporting, or ads? | None. None of these SDKs are installed.                                                                                                                                                                                                              |
+| AI services?                                   | None.                                                                                                                                                                                                                                                |
+| Demo data                                      | Fictional, in-memory, opt-in, and always shown under a "DEMO DATA" banner. Never written to the database.                                                                                                                                            |
+| Deleting data                                  | Settings → "Delete all local data" deletes the database file and its key. This is irreversible.                                                                                                                                                      |
+
+## Encryption
+
+Design: [ADR 0006](decisions/0006-encrypted-local-database.md).
+
+- The app **fails closed**: if `PRAGMA cipher_version` returns nothing (SQLCipher not linked, for
+  example in Expo Go), it refuses to open the database and explains why, instead of silently
+  writing plaintext.
+- The key is generated with the platform's cryptographic RNG (`expo-crypto`
+  `getRandomBytesAsync`) and applied as a raw key (`PRAGMA key = "x'…'"`). There is no custom
+  cryptography.
+- If the key can't be read from secure storage, the app reports an error rather than generating
+  a new key. If the database can't be decrypted, the user can explicitly erase it and start over.
+
+**Verification (2026-11-30, iPhone 16 Pro simulator running iOS 18.6, Debug build):**
+
+1. The app opened past the encryption gate, which shows SQLCipher reported a version.
+2. `savora.db` began with random bytes (`6dbd c1ba …`) rather than the plaintext header
+   `SQLite format 3`.
+3. Plain `sqlite3 savora.db "select count(*) from sqlite_master"` failed with
+   `file is not a database`.
+4. Neither `savora.db` nor `savora.db-wal` contained the seeded category names or `CREATE TABLE`
+   text. The same search found plaintext in a control, unencrypted database.
+
+This check is manual. It has not yet been repeated on Android or on a physical device.
 
 ## Principles
 
@@ -27,19 +55,6 @@ data off the device must update this document **before** it ships.
    code, app bundles, or the repository.
 6. **No sensitive logs.** `console` usage is a lint error. Logs must never contain amounts,
    descriptions, merchants, account names, or tokens.
-
-## Planned encryption design (Phase 2)
-
-- **Database:** SQLite with SQLCipher through `expo-sqlite`'s SQLCipher support. This requires an
-  Expo development build; it does not work in Expo Go.
-- **Key:** a 256-bit random key generated with a cryptographically secure platform RNG on first
-  launch and stored in `expo-secure-store` (iOS Keychain / Android Keystore-backed storage), with
-  device-only accessibility (no iCloud Keychain sync).
-- **No custom cryptography.** Savora relies on SQLCipher and OS key storage.
-- **Verification:** a test must show that the database file is unreadable without the key before
-  the app claims encryption.
-- **Key loss:** if secure storage is wiped, the local database cannot be decrypted. Export and
-  backup options will be documented when added.
 
 ## Planned bank connection data flow (Phase 4)
 

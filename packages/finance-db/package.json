@@ -1,0 +1,21 @@
+{
+  "name": "@savora/finance-db",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SQLite schema, migrations, and repositories for Savora, written against a minimal driver interface.",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@savora/finance-core": "*",
+    "@savora/finance-models": "*",
+    "zod": "^4.6.7"
+  }
+}

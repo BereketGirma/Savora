@@ -1,14 +1,18 @@
 # Savora: context for Claude Code
 
 Privacy-first, local-first personal finance planner. Expo SDK 58 / React Native 0.88 / TypeScript 6,
-npm workspaces monorepo. Current phase: **Phase 1 complete** (see `docs/roadmap.md`). Do not
-implement later phases unless asked.
+npm workspaces monorepo. Current phase: **Phase 2 (offline financial management)** (see
+`docs/roadmap.md`). Do not implement later phases unless asked.
 
 ## Commands (run from repo root)
 
 - `npm run validate`: typecheck + lint + format check + tests. **Run before declaring work done.**
 - `npm test` (Vitest) · `npm run typecheck` · `npm run lint` · `npm run format`
-- `npm run mobile`: Expo dev server
+- `npm run mobile:ios` / `mobile:android`: native development build + Metro. **Expo Go cannot be
+  used**: SQLCipher requires a native build, and the app fails closed without it.
+- `npm run mobile`: Metro only, for an already-installed development build
+- Typed routes live in the generated `apps/mobile/.expo/types/router.d.ts`. After adding a route,
+  run `npm run mobile` once so it regenerates; otherwise `typecheck` rejects the new path.
 - Add Expo/RN deps with `npx expo install <pkg>` from `apps/mobile` (never plain `npm install`),
   then `npx expo-doctor`.
 
@@ -16,10 +20,18 @@ implement later phases unless asked.
 
 - `packages/finance-models`: Zod schemas + `z.infer` types. Single source of truth for entities.
 - `packages/finance-core`: pure, deterministic financial math. Every function needs unit tests.
+- `packages/finance-import`: CSV parse, detect, and map to drafts. Pure strings; no file I/O.
+- `packages/finance-db`: migrations + repositories on the `SqlDriver` interface. Tests use
+  `node:sqlite` (`src/test-utils`, never exported). **Migrations are append-only.** Never edit a
+  shipped one; add a new version.
 - `apps/mobile/app/`: Expo Router routes only. Tabs: `index` (Home), `activity`, `goals`,
   `advisor`, `settings`. Use `Tabs` from `expo-router/js-tabs` (the root export is deprecated).
 - `apps/mobile/services/`: UI-free view-model logic, tested with Vitest. Use relative imports
-  here (no `@/` alias) so Vitest can resolve them.
+  here (no `@/` alias) so Vitest can resolve them. `services/database/` and `read-csv-file.ts`
+  wrap native modules and are not unit-tested.
+- Data access in screens: `useQuery((repos) => …, [deps])` to read and `useMutation()` to write
+  (it bumps the Zustand data version so queries reload). Forms: a loader component plus a form
+  component that initializes `useState` from props. Don't set state from effects.
 - `apps/mobile/components/`: PascalCase component files. `apps/mobile/theme/`: tokens.
 - `apps/mobile/demo/`: fictional demo data. **Never persist it or mix it with real data.**
 
@@ -29,8 +41,9 @@ implement later phases unless asked.
    reporters, or ad SDKs. Financial data never leaves the device except through a future,
    explicitly user-authorized bank connector. Any new network call must be documented in
    `docs/privacy.md`.
-2. **No secrets in the app or repo.** Plaid secrets live only server-side (Phase 4). Encryption
-   keys go in `expo-secure-store`. Never hardcode keys.
+2. **No secrets in the app or repo.** Plaid secrets live only server-side (Phase 4). The database
+   key lives only in `expo-secure-store`. Never log it, hardcode it, or weaken the fail-closed
+   `PRAGMA cipher_version` check in `services/database/open-database.ts`.
 3. **No logging of financial data.** `no-console` is an ESLint error.
 4. **Money = integer minor units.** Fields end in `Minor` (`amountMinor`). Use
    `addMinor`/`sumMinor`; never do float math on money. Convert to major units only in

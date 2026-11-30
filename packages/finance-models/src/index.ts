@@ -6,3 +6,4 @@ export * from './budget';
 export * from './savings-goal';
 export * from './recurring-payment';
 export * from './savings-scenario';
+export * from './import-mapping';
