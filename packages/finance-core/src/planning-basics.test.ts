@@ -115,8 +115,8 @@ describe('computeBaseline', () => {
     });
     expect(changed.averageIncomeMinor).toBe(300_000);
     expect(changed.categories).toEqual([
-      { categoryId: 'rent', averageSpendMinor: 150_000 },
-      { categoryId: 'pets', averageSpendMinor: 5_000 },
+      { categoryId: 'rent', averageSpendMinor: 150_000, irregular: false },
+      { categoryId: 'pets', averageSpendMinor: 5_000, irregular: false },
     ]);
     // +10000 rent, −15001 dining (clamped at zero), +5000 pets
     expect(changed.averageExpensesMinor).toBe(155_501 + 10_000 - 15_001 + 5_000);

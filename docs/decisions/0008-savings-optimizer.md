@@ -56,9 +56,26 @@ words them as estimates and suggestions.
 ## Consequences
 
 - Plans are stable and testable. The same inputs always produce the same suggestions.
-- The model is simple and explainable, but it ignores timing (bill dates), irregular expenses,
-  and income variability. These are candidates for later refinement.
+- The model is simple and explainable, but it ignores timing (bill dates) and income variability.
+  These are candidates for later refinement.
 - Disruption weights are coarse presets ("easy / some effort / hard to cut"). Users can tune
   them per category.
-- Plans are computed on demand and not stored. `SavingsScenario` / `ScenarioAdjustment` remain
-  available for saving chosen plans later.
+- Plans are computed on demand. A user may choose to follow one, which is stored as a
+  `SavingsScenario` with its `ScenarioAdjustment`s (see the addendum).
+
+## Addendum (2026-11-30): irregular expenses, saved plans, insights
+
+- **Irregular expenses.** `computeBaseline` can take a lookback of up to 12 completed months
+  (needs at least 6). A category with spending in at most half of those months is _irregular_:
+  its recent average is replaced by a monthly set-aside (lookback total ÷ lookback months), and
+  total expenses shift by exactly that difference. A category present in every recent month is
+  treated as ongoing even if new, so a recently started subscription is not understated.
+- **Saved plans.** "Follow this plan" stores the categories the plan changes and their proposed
+  monthly amounts, one plan per goal (replaced atomically). `trackAdherence` compares this
+  month's **actual** spending with those amounts: within, over, or "ahead of pace" mid-month
+  (assuming even spending, so shown as a hint). Following a plan never records savings; only
+  transactions are actuals.
+- **Insights.** `generateInsights` ranks deterministic observations: spending exceeded income (only
+  for finished months), goals out of reach, categories above their typical month (by at least
+  25% and 25 major units; irregular categories excluded), high uncategorized share, irregular
+  set-asides, and the largest flexible category. At most three are shown on Home.

@@ -11,3 +11,5 @@ export * from './optimizer';
 export * from './goal-plan';
 export * from './allocation';
 export * from './explain';
+export * from './insights';
+export * from './adherence';

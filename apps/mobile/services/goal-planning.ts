@@ -1,20 +1,30 @@
 import {
+  type AdherenceReport,
   allocateSurplus,
   applyWhatIf,
   type BaselineAdjustments,
   type CategorySettings,
+  type CategorySpending,
   computeBaseline,
   type CustomRules,
   type GoalPlan,
   type GoalProgress,
   goalProgress,
+  IRREGULAR_LOOKBACK_MONTHS,
   monthOf,
   planGoal,
   type PlanStrategy,
   selectBaselineMonths,
   type SpendingBaseline,
+  spendingByCategory,
+  trackAdherence,
 } from '@savora/finance-core';
-import type { AccountWithBalance, Repositories } from '@savora/finance-db';
+import type {
+  AccountWithBalance,
+  Repositories,
+  SavedPlan,
+  SavePlanInput,
+} from '@savora/finance-db';
 import type { Category, CurrencyCode, IsoDate, SavingsGoal } from '@savora/finance-models';
 import { monthRange } from './dates';
 import { primaryCurrency, savedAmountMinor } from './local-dataset';
@@ -26,32 +36,114 @@ export interface PlanningData {
   categories: Category[];
   goals: SavingsGoal[];
   accounts: AccountWithBalance[];
+  /** Plans the user chose to follow, by goal id. */
+  savedPlans: Record<string, SavedPlan>;
+  /** Actual spending so far this calendar month, per category (main currency). */
+  currentMonthSpending: CategorySpending[];
 }
 
 export async function loadPlanningData(repos: Repositories, today: IsoDate): Promise<PlanningData> {
-  const [accounts, categories, goals, months] = await Promise.all([
+  const [accounts, categories, goals, months, planGoalIds] = await Promise.all([
     repos.accounts.list(),
     repos.categories.list(),
     repos.savingsGoals.list(),
     repos.transactions.monthsWithData(),
+    repos.savingsScenarios.goalIdsWithPlans(),
   ]);
+  const savedPlans: Record<string, SavedPlan> = {};
+  for (const goalId of planGoalIds) {
+    const plan = await repos.savingsScenarios.getForGoal(goalId);
+    if (plan) savedPlans[goalId] = plan;
+  }
   const currency = primaryCurrency(accounts);
+  const thisMonth = monthRange(monthOf(today));
+  const currentMonthSpending = currency
+    ? spendingByCategory(
+        (await repos.transactions.listInRange(thisMonth.from, thisMonth.to)).filter(
+          (t) => t.currency === currency,
+        ),
+        currency,
+      )
+    : [];
+
   const selection = selectBaselineMonths(months, monthOf(today));
   if (!currency || selection.months.length === 0) {
-    return { currency, baseline: null, categories, goals, accounts };
+    return {
+      currency,
+      baseline: null,
+      categories,
+      goals,
+      accounts,
+      savedPlans,
+      currentMonthSpending,
+    };
   }
-  const from = monthRange(selection.months[0]!).from;
-  const to = monthRange(selection.months[selection.months.length - 1]!).to;
+  // Load the longer lookback too, so irregular (e.g. annual) expenses are smoothed.
+  const lookback = selection.isPartial
+    ? []
+    : selectBaselineMonths(months, monthOf(today), IRREGULAR_LOOKBACK_MONTHS).months;
+  const span = lookback.length > 0 ? lookback : selection.months;
+  const from = monthRange(span[0]!).from;
+  const to = monthRange(span[span.length - 1]!).to;
   const entries = (await repos.transactions.listInRange(from, to)).filter(
     (t) => t.currency === currency,
   );
   return {
     currency,
-    baseline: computeBaseline(entries, selection, currency),
+    baseline: computeBaseline(entries, selection, currency, { lookbackMonths: lookback }),
     categories,
     goals,
     accounts,
+    savedPlans,
+    currentMonthSpending,
   };
+}
+
+/** What to store when the user chooses to follow a plan: only the categories it changes. */
+export function savePlanInputFrom(
+  goal: Pick<SavingsGoal, 'name' | 'currency'>,
+  strategy: PlanStrategy,
+  plan: GoalPlan,
+): SavePlanInput {
+  return {
+    name: `${goal.name} plan`,
+    strategy,
+    targetMonthlySavingsMinor: plan.plannedMonthlySavingsMinor,
+    currency: goal.currency,
+    adjustments: plan.plan.adjustments
+      .filter((a) => a.reductionMinor > 0)
+      .map((a) => ({
+        categoryId: a.categoryId,
+        currentMonthlySpendMinor: a.currentMinor,
+        proposedMonthlySpendMinor: a.proposedMinor,
+      })),
+  };
+}
+
+/** Share of the calendar month that has passed, counting today as elapsed. */
+export function elapsedMonthShare(today: IsoDate): number {
+  const day = Number(today.slice(8, 10));
+  const lastDay = Number(monthRange(monthOf(today)).to.slice(8, 10));
+  return day / lastDay;
+}
+
+/** How this month's actual spending compares with a goal's saved plan, or `null` without one. */
+export function savedPlanAdherence(
+  data: PlanningData,
+  goalId: string,
+  today: IsoDate,
+): (AdherenceReport & { plan: SavedPlan }) | null {
+  const plan = data.savedPlans[goalId];
+  if (!plan) return null;
+  const report = trackAdherence(
+    plan.adjustments.map((a) => ({
+      categoryId: a.categoryId,
+      proposedMinor: a.proposedMonthlySpendMinor,
+    })),
+    data.currentMonthSpending,
+    elapsedMonthShare(today),
+  );
+  return { ...report, plan };
 }
 
 /** Flexibility settings for spending categories (income and transfers are never cut). */

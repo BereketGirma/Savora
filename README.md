@@ -117,12 +117,11 @@ apps/mobile ──► services (view models) ──► finance-db ─┐
 - **Expo Go is not supported** for real data (no SQLCipher). Use a development build.
 - Encryption was verified manually on an iOS simulator. Android and physical devices have not
   been verified yet, and there is no automated on-device test.
-- On the simulator, only app launch and the Home screen were checked. The account, transaction,
-  transfer, category, import, and goal screens have **not** been exercised by hand or by UI tests
-  yet. Their logic is covered by unit tests.
-- Plans are estimates from a typical month (up to three completed months). They don't model bill
-  timing, irregular or annual expenses, or variable income. Plans are computed on demand, not
-  saved.
+- On the simulator, only app launch and the Home screen were checked. The other screens have
+  **not** been exercised by hand or by UI tests yet; their logic is covered by unit tests. Use
+  [docs/manual-test-checklist.md](docs/manual-test-checklist.md) to walk through them.
+- Plans are estimates from a typical month (up to three completed months, with occasional costs
+  spread over up to 12). They don't model bill timing or variable income.
 - Mobile **component** tests (jest-expo + React Native Testing Library) are not set up yet.
 - Dates are typed as `YYYY-MM-DD` with Today/Yesterday shortcuts. There is no native date picker.
 - Transfers can be created and deleted but not edited. No automatic transfer detection across

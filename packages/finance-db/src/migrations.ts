@@ -107,6 +107,36 @@ export const MIGRATIONS: readonly Migration[] = [
       `);
     },
   },
+  {
+    version: 3,
+    name: 'saved savings plans',
+    up: async (tx) => {
+      await tx.exec(`
+        CREATE TABLE savings_scenarios (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          goal_id TEXT REFERENCES savings_goals (id) ON DELETE CASCADE,
+          strategy TEXT NOT NULL CHECK (strategy IN ('fastest','balanced','comfort_first','custom')),
+          target_monthly_savings_minor INTEGER NOT NULL CHECK (target_monthly_savings_minor >= 0),
+          currency TEXT NOT NULL CHECK (length(currency) = 3),
+          created_at TEXT NOT NULL
+        ) STRICT;
+
+        -- One active plan per goal.
+        CREATE UNIQUE INDEX savings_scenarios_goal ON savings_scenarios (goal_id)
+          WHERE goal_id IS NOT NULL;
+
+        CREATE TABLE scenario_adjustments (
+          id TEXT PRIMARY KEY,
+          scenario_id TEXT NOT NULL REFERENCES savings_scenarios (id) ON DELETE CASCADE,
+          category_id TEXT NOT NULL REFERENCES categories (id) ON DELETE CASCADE,
+          current_monthly_spend_minor INTEGER NOT NULL CHECK (current_monthly_spend_minor >= 0),
+          proposed_monthly_spend_minor INTEGER NOT NULL CHECK (proposed_monthly_spend_minor >= 0),
+          UNIQUE (scenario_id, category_id)
+        ) STRICT;
+      `);
+    },
+  },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1]!.version;

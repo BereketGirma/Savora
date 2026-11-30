@@ -5,24 +5,43 @@ import { Button } from '@/components/Button';
 import { DashboardView } from '@/components/DashboardView';
 import { DemoDataBanner } from '@/components/DemoDataBanner';
 import { EmptyState } from '@/components/EmptyState';
+import { InsightsList } from '@/components/InsightsList';
 import { Screen } from '@/components/Screen';
+import { SectionHeader } from '@/components/SectionHeader';
 import { StatusView } from '@/components/StatusView';
 import { demoDataset } from '@/demo/demo-dataset';
 import { useQuery } from '@/hooks/use-query';
 import { buildDashboard } from '@/services/dashboard';
-import { formatMonth } from '@/services/dates';
+import { formatMonth, todayIsoDate } from '@/services/dates';
+import { loadPlanningData } from '@/services/goal-planning';
+import { buildHomeInsights } from '@/services/home-insights';
 import { loadLocalDataset } from '@/services/local-dataset';
 import { spacing } from '@/theme';
 
 export default function HomeScreen() {
   const [showDemo, setShowDemo] = useState(false);
-  const local = useQuery(async (repos) => {
-    const dataset = await loadLocalDataset(repos);
-    return { dataset, hasAccounts: (await repos.accounts.list()).length > 0 };
-  }, []);
+  const today = todayIsoDate();
+  const local = useQuery(
+    async (repos) => {
+      const dataset = await loadLocalDataset(repos);
+      return {
+        dataset,
+        planning: dataset ? await loadPlanningData(repos, today) : null,
+        hasAccounts: (await repos.accounts.list()).length > 0,
+      };
+    },
+    [today],
+  );
   const model = useMemo(
     () => (local.data?.dataset ? buildDashboard(local.data.dataset) : null),
     [local.data],
+  );
+  const insights = useMemo(
+    () =>
+      local.data?.dataset && local.data.planning
+        ? buildHomeInsights(local.data.dataset, local.data.planning, today)
+        : [],
+    [local.data, today],
   );
 
   if (showDemo) return <DemoDashboard onExit={() => setShowDemo(false)} />;
@@ -33,6 +52,15 @@ export default function HomeScreen() {
         title="Home"
         subtitle={`${formatMonth(model.month)} · latest month with transactions`}
       >
+        {insights.length > 0 ? (
+          <>
+            <SectionHeader
+              title="Insights"
+              caption="Based on your transactions; estimates are marked"
+            />
+            <InsightsList insights={insights} />
+          </>
+        ) : null}
         <DashboardView model={model} />
       </Screen>
     );

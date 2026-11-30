@@ -39,7 +39,10 @@ describe('migration 2', () => {
     await db.exec(
       "INSERT INTO accounts VALUES ('a', 'A', 'checking', 'USD', 0, '2026-11-30T00:00:00Z')",
     );
-    await db.exec('DROP TABLE savings_goals; PRAGMA user_version = 1;');
+    // Drop everything added after v1 (newest first, respecting foreign keys).
+    await db.exec(
+      'DROP TABLE scenario_adjustments; DROP TABLE savings_scenarios; DROP TABLE savings_goals; PRAGMA user_version = 1;',
+    );
     await migrate(db, deps);
     expect(await db.first<{ n: number }>('SELECT COUNT(*) AS n FROM accounts')).toEqual({ n: 1 });
     expect(await db.all('SELECT * FROM savings_goals')).toEqual([]);
