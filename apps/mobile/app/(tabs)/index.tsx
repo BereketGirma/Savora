@@ -1,99 +1,95 @@
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
-import { CategorySpendingList } from '@/components/CategorySpendingList';
+import { DashboardView } from '@/components/DashboardView';
 import { DemoDataBanner } from '@/components/DemoDataBanner';
 import { EmptyState } from '@/components/EmptyState';
-import { GoalProgressCard } from '@/components/GoalProgressCard';
 import { Screen } from '@/components/Screen';
-import { SectionHeader } from '@/components/SectionHeader';
-import { SummaryCard } from '@/components/SummaryCard';
+import { StatusView } from '@/components/StatusView';
 import { demoDataset } from '@/demo/demo-dataset';
-import { buildDashboard, formatIsoDate, formatMonth } from '@/services/dashboard';
+import { useQuery } from '@/hooks/use-query';
+import { buildDashboard } from '@/services/dashboard';
+import { formatMonth } from '@/services/dates';
+import { loadLocalDataset } from '@/services/local-dataset';
 import { spacing } from '@/theme';
 
 export default function HomeScreen() {
-  // There is no local database until Phase 2, so the only data source is the opt-in demo preview.
   const [showDemo, setShowDemo] = useState(false);
+  const local = useQuery(async (repos) => {
+    const dataset = await loadLocalDataset(repos);
+    return { dataset, hasAccounts: (await repos.accounts.list()).length > 0 };
+  }, []);
+  const model = useMemo(
+    () => (local.data?.dataset ? buildDashboard(local.data.dataset) : null),
+    [local.data],
+  );
 
-  if (!showDemo) {
+  if (showDemo) return <DemoDashboard onExit={() => setShowDemo(false)} />;
+
+  if (model) {
     return (
-      <Screen title="Home" subtitle="Your monthly financial picture">
-        <EmptyState
-          icon="wallet-outline"
-          title="No financial data yet"
-          message="Savora keeps your finances on this device only. Adding accounts and transactions arrives in a later update. Until then, you can preview the dashboard with sample figures."
-          action={
-            <Button
-              label="Preview with demo data"
-              accessibilityHint="Shows the dashboard filled with fictional sample data"
-              onPress={() => setShowDemo(true)}
-            />
-          }
-        />
+      <Screen
+        title="Home"
+        subtitle={`${formatMonth(model.month)} · latest month with transactions`}
+      >
+        <DashboardView model={model} />
       </Screen>
     );
   }
 
-  return <DemoDashboard onExit={() => setShowDemo(false)} />;
+  return (
+    <Screen title="Home" subtitle="Your monthly financial picture">
+      <StatusView
+        loading={local.status === 'loading' && !local.data}
+        error={local.status === 'error' ? local.error : null}
+      />
+      {local.data ? (
+        <EmptyState
+          icon="wallet-outline"
+          title="No transactions yet"
+          message="Add transactions or import a CSV from your bank to see your monthly summary. Everything stays encrypted on this device."
+          action={
+            <View style={styles.actions}>
+              {local.data.hasAccounts ? (
+                <>
+                  <Button
+                    label="Add transaction"
+                    onPress={() => router.push('/transaction-form')}
+                  />
+                  <Button
+                    label="Import CSV"
+                    variant="secondary"
+                    onPress={() => router.push('/import')}
+                  />
+                </>
+              ) : (
+                <Button label="Add an account" onPress={() => router.push('/account-form')} />
+              )}
+              <Button
+                label="Preview with demo data"
+                variant="secondary"
+                accessibilityHint="Shows the dashboard filled with fictional sample data"
+                onPress={() => setShowDemo(true)}
+              />
+            </View>
+          }
+        />
+      ) : null}
+    </Screen>
+  );
 }
 
 function DemoDashboard({ onExit }: { onExit: () => void }) {
   const model = useMemo(() => buildDashboard(demoDataset), []);
-  const { currency, cashFlow } = model;
-  const ratePercent = model.savingsRate === null ? null : Math.round(model.savingsRate * 100);
-
   return (
     <Screen title="Home" subtitle={`${formatMonth(model.month)} · sample month`}>
       <DemoDataBanner onExit={onExit} />
-
-      <SectionHeader
-        title="This month"
-        caption="Transfers between your own accounts are excluded"
-      />
-      <View style={styles.grid}>
-        <SummaryCard
-          label="Monthly income"
-          amountMinor={cashFlow.incomeMinor}
-          currency={currency}
-        />
-        <SummaryCard
-          label="Monthly expenses"
-          amountMinor={cashFlow.expensesMinor}
-          currency={currency}
-        />
-        <SummaryCard
-          label="Available after expenses"
-          amountMinor={cashFlow.netMinor}
-          currency={currency}
-          tone="signed"
-          caption={ratePercent === null ? undefined : `${ratePercent}% of income`}
-        />
-        <SummaryCard
-          label="Current savings"
-          amountMinor={model.currentSavingsMinor}
-          currency={currency}
-          caption="Savings account balances"
-        />
-      </View>
-
-      <SectionHeader title="Spending by category" />
-      <CategorySpendingList rows={model.categories} currency={currency} />
-
-      <SectionHeader title="Savings goals" caption="Progress reflects amounts already saved" />
-      {model.goals.map(({ goal, progress }) => (
-        <GoalProgressCard
-          key={goal.id}
-          name={goal.name}
-          currency={goal.currency}
-          progress={progress}
-          deadlineLabel={goal.deadline ? formatIsoDate(goal.deadline) : undefined}
-        />
-      ))}
+      <DashboardView model={model} />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
+  actions: { gap: spacing.sm },
 });

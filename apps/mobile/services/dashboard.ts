@@ -1,5 +1,4 @@
 import {
-  accountBalanceMinor,
   type CashFlowSummary,
   entriesInMonth,
   type GoalProgress,
@@ -36,6 +35,7 @@ export interface DashboardModel {
   currentSavingsMinor: MinorUnits;
   categories: DashboardCategoryRow[];
   goals: DashboardGoal[];
+  excludedOtherCurrencyCount: number;
 }
 
 const UNCATEGORIZED = 'Uncategorized';
@@ -62,8 +62,8 @@ export function buildDashboard(dataset: FinanceDataset): DashboardModel {
 
   const currentSavingsMinor = sumMinor(
     dataset.accounts
-      .filter((account) => account.type === 'savings')
-      .map((account) => accountBalanceMinor(account, dataset.transactions)),
+      .filter((account) => account.type === 'savings' && account.currency === currency)
+      .map((account) => account.balanceMinor),
   );
 
   return {
@@ -75,26 +75,6 @@ export function buildDashboard(dataset: FinanceDataset): DashboardModel {
     currentSavingsMinor,
     categories,
     goals: dataset.goals.map((goal) => ({ goal, progress: goalProgress(goal) })),
+    excludedOtherCurrencyCount: dataset.excludedOtherCurrencyCount,
   };
-}
-
-/** "2026-11" → "November 2026". */
-export function formatMonth(month: IsoMonth, locale = 'en-US'): string {
-  const [year, monthIndex] = month.split('-').map(Number) as [number, number];
-  return new Intl.DateTimeFormat(locale, {
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(Date.UTC(year, monthIndex - 1, 1)));
-}
-
-/** "2027-11-30" → "Nov 30, 2027". Parsed as UTC so the calendar date never shifts by time zone. */
-export function formatIsoDate(date: string, locale = 'en-US'): string {
-  const [year, month, day] = date.split('-').map(Number) as [number, number, number];
-  return new Intl.DateTimeFormat(locale, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(Date.UTC(year, month - 1, day)));
 }

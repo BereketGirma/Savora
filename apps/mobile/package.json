@@ -5,6 +5,8 @@
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",
     "@savora/finance-core": "*",
+    "@savora/finance-db": "*",
+    "@savora/finance-import": "*",
     "@savora/finance-models": "*",
     "expo": "~58.1.0",
     "expo-constants": "~58.0.16",

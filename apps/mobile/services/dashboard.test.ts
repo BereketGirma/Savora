@@ -6,7 +6,7 @@ import {
 } from '@savora/finance-models';
 import { describe, expect, it } from 'vitest';
 import { demoDataset } from '../demo/demo-dataset';
-import { buildDashboard, formatIsoDate, formatMonth } from './dashboard';
+import { buildDashboard } from './dashboard';
 
 describe('demo dataset', () => {
   it('conforms to the shared schemas', () => {
@@ -46,12 +46,5 @@ describe('buildDashboard', () => {
 
   it('computes goal progress', () => {
     expect(model.goals[0]?.progress.ratio).toBeCloseTo(0.3);
-  });
-});
-
-describe('date formatting', () => {
-  it('formats months and dates without time-zone drift', () => {
-    expect(formatMonth('2026-11')).toBe('November 2026');
-    expect(formatIsoDate('2027-01-01')).toBe('Jan 1, 2027');
   });
 });
