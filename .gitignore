@@ -1,0 +1,47 @@
+# Dependencies
+node_modules/
+
+# Build output / caches
+dist/
+coverage/
+*.tsbuildinfo
+.eslintcache
+
+# Expo / Metro
+.expo/
+web-build/
+expo-env.d.ts
+.metro-health-check*
+
+# Generated native projects (Continuous Native Generation)
+apps/mobile/ios/
+apps/mobile/android/
+.kotlin/
+
+# Secrets and signing material — never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p8
+*.p12
+*.jks
+*.mobileprovision
+
+# Financial data — never commit real exports or databases
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
+*.csv
+*.ofx
+*.qfx
+!**/fixtures/**/*.csv
+
+# Logs / OS
+npm-debug.log*
+.DS_Store
+*.orig.*
