@@ -85,6 +85,7 @@ describe('SavingsGoalSchema', () => {
     deadline: '2027-11-30',
     priority: 'high',
     monthlyContributionMinor: null,
+    linkedAccountId: null,
     createdAt: '2026-11-30T09:00:00-05:00',
   } as const;
 

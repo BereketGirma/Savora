@@ -95,10 +95,27 @@ Conventions and deviations from the original brief:
 
 - SQLite via `expo-sqlite` with SQLCipher. See [ADR 0006](decisions/0006-encrypted-local-database.md)
   and [docs/privacy.md](privacy.md).
-- Tables: `accounts`, `categories` (seeded with editable defaults), `transactions`, and
-  `import_mappings`. All are `STRICT`, with `CHECK` constraints mirroring the Zod schemas.
-  `Budget`, `SavingsGoal`, `RecurringPayment`, and scenario tables arrive with the features that
-  use them.
+- Tables: `accounts`, `categories` (seeded with editable defaults), `transactions`,
+  `import_mappings`, and `savings_goals` (migration 2). All are `STRICT`, with `CHECK`
+  constraints mirroring the Zod schemas. `Budget`, `RecurringPayment`, and scenario tables arrive
+  with the features that use them.
+- A goal may link to an account (`ON DELETE SET NULL`). Its saved amount is then that account's
+  balance, so progress follows real transactions.
+
+## Savings planning
+
+Design and math: [ADR 0008](decisions/0008-savings-optimizer.md). All of it lives in
+`finance-core` (`baseline`, `optimizer`, `goal-plan`, `allocation`, `explain`). The app only
+loads data (`services/goal-planning.ts`) and renders results.
+
+```text
+transactions ─► selectBaselineMonths ─► computeBaseline ─► (applyWhatIf) ─┐
+categories ─► flexibility settings (essential, minimum, weight) ─────────┤
+goals ─► planGoal (target per month) ─► allocateSurplus (priority order) ─┴─► planGoal per goal
+                                                                            ├─► optimizeSavings
+                                                                            └─► explainGoalPlan
+```
+
 - Deleting an account deletes its transactions (`ON DELETE CASCADE`) and turns surviving transfer
   legs in other accounts into ordinary transactions. Deleting a category makes its transactions
   uncategorized.

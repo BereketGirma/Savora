@@ -10,11 +10,12 @@ than show where money went.
   units (cents), never from an LLM.
 - **Works offline.** Internet access is never required for core features.
 
-> **Status: Phase 2 (offline financial management).** You can create accounts, record
-> transactions and transfers, categorize spending, and import bank CSV exports with duplicate
-> detection. Everything is stored in an **encrypted** on-device database. Savings goals,
-> optimization, bank connections, and AI are not built yet. See
-> [Current limitations](#current-limitations) and [docs/roadmap.md](docs/roadmap.md).
+> **Status: Phase 3 (savings optimization).** You can track accounts and transactions (manually
+> or from bank CSVs), set savings goals, and get deterministic, explained plans: how much to save
+> each month, which flexible spending to trim, and realistic alternatives when a goal is out of
+> reach. Everything is stored in an **encrypted** on-device database. Bank connections and AI are
+> not built yet. See [Current limitations](#current-limitations) and
+> [docs/roadmap.md](docs/roadmap.md).
 
 ## Requirements
 
@@ -116,9 +117,12 @@ apps/mobile ──► services (view models) ──► finance-db ─┐
 - **Expo Go is not supported** for real data (no SQLCipher). Use a development build.
 - Encryption was verified manually on an iOS simulator. Android and physical devices have not
   been verified yet, and there is no automated on-device test.
-- On the simulator, only app launch and the empty Home screen were checked. The account,
-  transaction, transfer, category, and import screens have **not** been exercised by hand or by
-  UI tests yet. Their logic is covered by unit tests.
+- On the simulator, only app launch and the Home screen were checked. The account, transaction,
+  transfer, category, import, and goal screens have **not** been exercised by hand or by UI tests
+  yet. Their logic is covered by unit tests.
+- Plans are estimates from a typical month (up to three completed months). They don't model bill
+  timing, irregular or annual expenses, or variable income. Plans are computed on demand, not
+  saved.
 - Mobile **component** tests (jest-expo + React Native Testing Library) are not set up yet.
 - Dates are typed as `YYYY-MM-DD` with Today/Yesterday shortcuts. There is no native date picker.
 - Transfers can be created and deleted but not edited. No automatic transfer detection across
@@ -126,7 +130,7 @@ apps/mobile ──► services (view models) ──► finance-db ─┐
 - No multi-currency conversion. Home summarizes the most common account currency and notes any
   excluded transactions.
 - No data export or backup. Losing the device or its keychain means losing the data, by design.
-- Goals, the optimizer, recurring-payment detection, bank sync, and AI are not implemented.
+- Recurring-payment detection, bank sync, and AI are not implemented.
 - Light theme only. Locale formatting is fixed to `en-US`.
 - `npm audit` reports moderate advisories in `minimatch`, pulled in by Expo CLI tooling
   (`@expo/fingerprint`). That is development tooling and is not shipped in the app bundle.

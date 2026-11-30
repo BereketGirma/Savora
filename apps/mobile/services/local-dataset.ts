@@ -1,10 +1,12 @@
 import type { Repositories } from '@savora/finance-db';
-import type { CurrencyCode } from '@savora/finance-models';
+import type { CurrencyCode, SavingsGoal } from '@savora/finance-models';
 import { monthRange } from './dates';
 import type { FinanceDataset } from './finance-dataset';
 
 /** Currency with the most accounts; ties go to the earliest-created account. */
-function primaryCurrency(accounts: readonly { currency: CurrencyCode }[]): CurrencyCode | null {
+export function primaryCurrency(
+  accounts: readonly { currency: CurrencyCode }[],
+): CurrencyCode | null {
   const counts = new Map<CurrencyCode, number>();
   for (const { currency } of accounts) counts.set(currency, (counts.get(currency) ?? 0) + 1);
   let best: CurrencyCode | null = null;
@@ -12,6 +14,19 @@ function primaryCurrency(accounts: readonly { currency: CurrencyCode }[]): Curre
     if (best === null || count > counts.get(best)!) best = currency;
   }
   return best;
+}
+
+/**
+ * Amount saved toward a goal: the linked account's balance (never below zero) when the goal is
+ * linked, otherwise the amount the user entered.
+ */
+export function savedAmountMinor(
+  goal: Pick<SavingsGoal, 'currentAmountMinor' | 'linkedAccountId'>,
+  accounts: readonly { id: string; balanceMinor: number }[],
+): number {
+  if (!goal.linkedAccountId) return goal.currentAmountMinor;
+  const account = accounts.find((a) => a.id === goal.linkedAccountId);
+  return account ? Math.max(0, account.balanceMinor) : goal.currentAmountMinor;
 }
 
 /**
@@ -28,9 +43,10 @@ export async function loadLocalDataset(repos: Repositories): Promise<FinanceData
 
   const month = latestDate.slice(0, 7);
   const { from, to } = monthRange(month);
-  const [categories, monthTransactions] = await Promise.all([
+  const [categories, monthTransactions, goals] = await Promise.all([
     repos.categories.list(),
     repos.transactions.listInRange(from, to),
+    repos.savingsGoals.list(),
   ]);
   const transactions = monthTransactions.filter((t) => t.currency === currency);
 
@@ -41,7 +57,7 @@ export async function loadLocalDataset(repos: Repositories): Promise<FinanceData
     accounts,
     categories,
     transactions,
-    goals: [],
+    goals: goals.map((goal) => ({ ...goal, currentAmountMinor: savedAmountMinor(goal, accounts) })),
     excludedOtherCurrencyCount: monthTransactions.length - transactions.length,
   };
 }

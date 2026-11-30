@@ -147,6 +147,7 @@ const goals: SavingsGoal[] = [
     deadline: '2027-11-30',
     priority: 'high',
     monthlyContributionMinor: null,
+    linkedAccountId: null,
     createdAt: CREATED_AT,
   },
 ];
