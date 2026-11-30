@@ -96,31 +96,37 @@ Conventions and deviations from the original brief:
 - SQLite via `expo-sqlite` with SQLCipher. See [ADR 0006](decisions/0006-encrypted-local-database.md)
   and [docs/privacy.md](privacy.md).
 - Tables: `accounts`, `categories` (seeded with editable defaults), `transactions`,
-  `import_mappings`, and `savings_goals` (migration 2). All are `STRICT`, with `CHECK`
-  constraints mirroring the Zod schemas. `Budget`, `RecurringPayment`, and scenario tables arrive
-  with the features that use them.
+  `import_mappings`, `savings_goals` (migration 2), and `savings_scenarios` +
+  `scenario_adjustments` (migration 3, saved plans). All are `STRICT`, with `CHECK` constraints
+  mirroring the Zod schemas. `Budget` and `RecurringPayment` tables arrive with the features that
+  use them.
 - A goal may link to an account (`ON DELETE SET NULL`). Its saved amount is then that account's
   balance, so progress follows real transactions.
-
-## Savings planning
-
-Design and math: [ADR 0008](decisions/0008-savings-optimizer.md). All of it lives in
-`finance-core` (`baseline`, `optimizer`, `goal-plan`, `allocation`, `explain`). The app only
-loads data (`services/goal-planning.ts`) and renders results.
-
-```text
-transactions ─► selectBaselineMonths ─► computeBaseline ─► (applyWhatIf) ─┐
-categories ─► flexibility settings (essential, minimum, weight) ─────────┤
-goals ─► planGoal (target per month) ─► allocateSurplus (priority order) ─┴─► planGoal per goal
-                                                                            ├─► optimizeSavings
-                                                                            └─► explainGoalPlan
-```
-
+- Each goal has at most one saved plan (partial unique index). It is deleted with its goal, and an
+  adjustment is deleted with its category.
 - Deleting an account deletes its transactions (`ON DELETE CASCADE`) and turns surviving transfer
   legs in other accounts into ordinary transactions. Deleting a category makes its transactions
   uncategorized.
 - Account balances are computed with `SUM` in SQLite (exact 64-bit integers). A test asserts that
   this matches `finance-core`'s `accountBalanceMinor`.
+
+## Savings planning
+
+Design and math: [ADR 0008](decisions/0008-savings-optimizer.md). All of it lives in
+`finance-core` (`baseline`, `optimizer`, `goal-plan`, `allocation`, `explain`, `insights`,
+`adherence`). The app only loads data (`services/goal-planning.ts`, `services/home-insights.ts`)
+and renders results.
+
+```text
+transactions ─► selectBaselineMonths ─► computeBaseline ─► (applyWhatIf) ─┐
+  (3 recent + 12-month lookback for irregular costs)                      │
+categories ─► flexibility settings (essential, minimum, weight) ─────────┤
+goals ─► planGoal (target per month) ─► allocateSurplus (priority order) ─┴─► planGoal per goal
+                                                                            ├─► optimizeSavings
+                                                                            └─► explainGoalPlan
+saved plan + this month's spending ─► trackAdherence
+dashboard month + baseline + goal statuses ─► generateInsights (Home)
+```
 
 ## CSV import pipeline
 

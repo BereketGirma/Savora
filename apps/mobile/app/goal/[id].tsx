@@ -10,21 +10,27 @@ import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { ChipSelect } from '@/components/ChipSelect';
+import { FormError } from '@/components/FormError';
 import { FormScreen } from '@/components/FormScreen';
 import { GoalProgressCard } from '@/components/GoalProgressCard';
 import { PlanCard } from '@/components/goals/PlanCard';
+import { SavedPlanCard } from '@/components/goals/SavedPlanCard';
 import { StrategyComparison } from '@/components/goals/StrategyComparison';
 import { SectionHeader } from '@/components/SectionHeader';
 import { StatusView } from '@/components/StatusView';
 import { SwitchRow } from '@/components/SwitchRow';
 import { TextField } from '@/components/TextField';
-import { useQuery } from '@/hooks/use-query';
+import { useFormSubmit } from '@/hooks/use-form-submit';
+import { useMutation, useQuery } from '@/hooks/use-query';
 import { formatIsoDate, todayIsoDate } from '@/services/dates';
 import {
   buildGoalsOverview,
   compareStrategies,
+  elapsedMonthShare,
   loadPlanningData,
   type PlanningData,
+  savedPlanAdherence,
+  savePlanInputFrom,
 } from '@/services/goal-planning';
 import { STRATEGY_DESCRIPTIONS, STRATEGY_LABELS } from '@/services/plan-labels';
 
@@ -62,6 +68,8 @@ function GoalDetail({
   const [incomeChange, setIncomeChange] = useState('');
   const [whatIfCategory, setWhatIfCategory] = useState<string>(NONE);
   const [categoryChange, setCategoryChange] = useState('');
+  const mutate = useMutation();
+  const { saving, formError, submit } = useFormSubmit();
 
   const currency = data.currency ?? 'USD';
   const categoryName = (id: string) =>
@@ -113,6 +121,7 @@ function GoalDetail({
     );
   }
   const { goal, progress, plan } = item;
+  const adherence = savedPlanAdherence(data, goal.id, today);
   const flexibleCategories = (data.baseline?.categories ?? [])
     .map((c) => data.categories.find((cat) => cat.id === c.categoryId))
     .filter((c) => c !== undefined && c.type === 'expense');
@@ -175,12 +184,44 @@ function GoalDetail({
             </Card>
           ) : null}
 
+          {adherence ? (
+            <SavedPlanCard
+              adherence={adherence}
+              monthIsComplete={elapsedMonthShare(today) >= 1}
+              categoryName={categoryName}
+              busy={saving}
+              onStop={() =>
+                void submit(async () => {
+                  await mutate((repos) => repos.savingsScenarios.deleteForGoal(goal.id));
+                })
+              }
+            />
+          ) : null}
+
           <PlanCard
             plan={plan}
             currency={currency}
             categoryName={categoryName}
             hypothetical={Boolean(whatIf)}
           />
+          <FormError message={formError} />
+          {plan.status === 'needs_changes' && !whatIf ? (
+            <Button
+              label={adherence ? 'Follow this plan instead' : 'Follow this plan'}
+              accessibilityHint="Saves these spending targets so Savora can compare them with your actual spending each month"
+              disabled={saving}
+              onPress={() =>
+                void submit(async () => {
+                  await mutate((repos) =>
+                    repos.savingsScenarios.saveForGoal(
+                      goal.id,
+                      savePlanInputFrom(goal, strategy, plan),
+                    ),
+                  );
+                })
+              }
+            />
+          ) : null}
 
           {comparison.length > 0 ? (
             <>

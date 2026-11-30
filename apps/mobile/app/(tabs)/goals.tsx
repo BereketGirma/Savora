@@ -13,7 +13,12 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { StatusView } from '@/components/StatusView';
 import { useQuery } from '@/hooks/use-query';
 import { formatIsoDate, formatMonth, todayIsoDate } from '@/services/dates';
-import { buildGoalsOverview, loadPlanningData } from '@/services/goal-planning';
+import {
+  buildGoalsOverview,
+  loadPlanningData,
+  type PlanningData,
+  savedPlanAdherence,
+} from '@/services/goal-planning';
 import { spacing } from '@/theme';
 
 export default function GoalsScreen() {
@@ -25,6 +30,9 @@ export default function GoalsScreen() {
   );
   const baseline = overview?.baseline ?? null;
   const currency = data.data?.currency ?? null;
+  const irregularTotal = (baseline?.categories ?? [])
+    .filter((c) => c.irregular)
+    .reduce((sum, c) => sum + c.averageSpendMinor, 0);
 
   return (
     <Screen title="Goals" subtitle="Savings targets and realistic plans">
@@ -56,6 +64,12 @@ export default function GoalsScreen() {
             <AppText variant="caption" color="textMuted">
               {formatMoney(baseline.uncategorizedSpendMinor, currency)}/month is uncategorized and
               is not suggested for cuts.
+            </AppText>
+          ) : null}
+          {irregularTotal > 0 ? (
+            <AppText variant="caption" color="textMuted">
+              Includes about {formatMoney(irregularTotal, currency)}/month set aside for occasional
+              costs (spread over the past year).
             </AppText>
           ) : null}
         </Card>
@@ -96,14 +110,17 @@ export default function GoalsScreen() {
               onPress={() => router.push({ pathname: '/goal/[id]', params: { id: goal.id } })}
               footer={
                 plan ? (
-                  <View style={styles.footer}>
-                    <StatusBadge status={plan.status} />
-                    {plan.status !== 'complete' && plan.targetMonthlyMinor > 0 ? (
-                      <AppText variant="caption" color="textSecondary">
-                        Save {formatMoney(plan.targetMonthlyMinor, goal.currency)}/month
-                      </AppText>
-                    ) : null}
-                  </View>
+                  <>
+                    <View style={styles.footer}>
+                      <StatusBadge status={plan.status} />
+                      {plan.status !== 'complete' && plan.targetMonthlyMinor > 0 ? (
+                        <AppText variant="caption" color="textSecondary">
+                          Save {formatMoney(plan.targetMonthlyMinor, goal.currency)}/month
+                        </AppText>
+                      ) : null}
+                    </View>
+                    <FollowingSummary data={data.data!} goalId={goal.id} today={today} />
+                  </>
                 ) : (
                   <AppText variant="caption" color="textMuted">
                     {goal.currency !== currency
@@ -117,6 +134,26 @@ export default function GoalsScreen() {
         </>
       ) : null}
     </Screen>
+  );
+}
+
+/** One line summarizing this month against a saved plan, if the goal has one. */
+function FollowingSummary({
+  data,
+  goalId,
+  today,
+}: {
+  data: PlanningData;
+  goalId: string;
+  today: string;
+}) {
+  const adherence = savedPlanAdherence(data, goalId, today);
+  if (!adherence || adherence.rows.length === 0) return null;
+  return (
+    <AppText variant="caption" color={adherence.overCount > 0 ? 'negative' : 'textSecondary'}>
+      Following a plan · {adherence.withinCount} of {adherence.rows.length} categories within it
+      this month
+    </AppText>
   );
 }
 

@@ -11,16 +11,18 @@ const baseline: SpendingBaseline = {
   averageIncomeMinor: 320_000,
   averageExpensesMinor: 245_000,
   averageSurplusMinor: 75_000,
-  categories: [
-    { categoryId: 'rent', averageSpendMinor: 140_000 },
-    { categoryId: 'groceries', averageSpendMinor: 42_000 },
-    { categoryId: 'utilities', averageSpendMinor: 13_000 },
-    { categoryId: 'phone', averageSpendMinor: 11_000 },
-    { categoryId: 'transport', averageSpendMinor: 14_000 },
-    { categoryId: 'dining', averageSpendMinor: 15_000 },
-    { categoryId: 'subscriptions', averageSpendMinor: 4_500 },
-    { categoryId: 'shopping', averageSpendMinor: 5_500 },
-  ],
+  categories: (
+    [
+      ['rent', 140_000],
+      ['groceries', 42_000],
+      ['utilities', 13_000],
+      ['phone', 11_000],
+      ['transport', 14_000],
+      ['dining', 15_000],
+      ['subscriptions', 4_500],
+      ['shopping', 5_500],
+    ] as const
+  ).map(([categoryId, averageSpendMinor]) => ({ categoryId, averageSpendMinor, irregular: false })),
   uncategorizedSpendMinor: 0,
 };
 

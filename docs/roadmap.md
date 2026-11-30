@@ -48,11 +48,12 @@ Status legend: ✅ done · 🔜 next · ⏳ later
 - ✅ Out-of-reach explanations with alternatives (later deadline, lower target, extra income)
 - ✅ Several goals funded in priority order from one surplus
 - ✅ What-if scenarios (income and per-category changes) and strategy comparison
-- 🔜 Follow-ups:
-  - Exercise the goal screens by hand on the simulator
-  - Deterministic insights on Home (for example, the largest flexible category)
-  - Save a chosen plan as a `SavingsScenario` and track adherence
-  - Account for irregular and annual expenses in the baseline
+- ✅ Irregular and annual expenses smoothed over a 12-month lookback
+- ✅ Deterministic insights on Home
+- ✅ Saved plans (`SavingsScenario`) with monthly adherence tracking
+- 🔜 Remaining:
+  - Walk through [the manual test checklist](manual-test-checklist.md) on a device
+  - Mobile component tests (jest-expo + React Native Testing Library) to automate parts of it
 
 ## Phase 4: Banking integration ⏳
 

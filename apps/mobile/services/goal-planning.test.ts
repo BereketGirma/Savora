@@ -2,7 +2,16 @@ import { createRepositories, type Repositories } from '@savora/finance-db';
 import { beforeEach, describe, expect, it } from 'vitest';
 // Test-only helper; not part of finance-db's public entry point.
 import { createMigratedTestDb } from '../../../packages/finance-db/src/test-utils/node-sqlite-driver';
-import { buildGoalsOverview, compareStrategies, loadPlanningData } from './goal-planning';
+import {
+  buildGoalsOverview,
+  compareStrategies,
+  elapsedMonthShare,
+  loadPlanningData,
+  savedPlanAdherence,
+  savePlanInputFrom,
+} from './goal-planning';
+import { buildHomeInsights } from './home-insights';
+import { loadLocalDataset } from './local-dataset';
 
 const TODAY = '2026-11-30';
 let repos: Repositories;
@@ -169,5 +178,59 @@ describe('compareStrategies', () => {
       'out_of_reach',
     ]);
     expect(rows[1]!.plan.alternatives?.extraMonthlyIncomeNeededMinor).toBe(1_667);
+  });
+});
+
+describe('saved plans', () => {
+  it('saves the chosen plan and tracks this month against it', async () => {
+    // $18,720 over 12 months needs $1,560/month; the surplus is $1,500, so $60 must come from dining.
+    const goal = await repos.savingsGoals.create({
+      name: 'Car',
+      targetAmountMinor: 1_872_000,
+      currentAmountMinor: 0,
+      currency: 'USD',
+      deadline: '2027-11-30',
+      priority: 'high',
+      monthlyContributionMinor: null,
+      linkedAccountId: null,
+    });
+    const before = await loadPlanningData(repos, TODAY);
+    const plan = buildGoalsOverview(before, TODAY).items[0]!.plan!;
+    expect(plan.status).toBe('needs_changes');
+
+    const input = savePlanInputFrom(goal, 'balanced', plan);
+    expect(input.adjustments).toEqual([
+      {
+        categoryId: ids.dining,
+        currentMonthlySpendMinor: 30_000,
+        proposedMonthlySpendMinor: 24_000,
+      },
+    ]);
+    await repos.savingsScenarios.saveForGoal(goal.id, input);
+
+    // November so far has $990 of dining (from beforeEach): well over the $240 plan.
+    const after = await loadPlanningData(repos, TODAY);
+    const adherence = savedPlanAdherence(after, goal.id, TODAY);
+    expect(adherence).toMatchObject({
+      overCount: 1,
+      rows: [{ categoryId: ids.dining, plannedMinor: 24_000, spentMinor: 99_000, status: 'over' }],
+    });
+    expect(savedPlanAdherence(after, 'no-such-goal', TODAY)).toBeNull();
+  });
+
+  it('computes how much of the month has passed', () => {
+    expect(elapsedMonthShare('2026-11-15')).toBe(0.5);
+    expect(elapsedMonthShare('2026-02-28')).toBe(1);
+  });
+});
+
+describe('buildHomeInsights', () => {
+  it('flags this month against the typical month', async () => {
+    const dataset = (await loadLocalDataset(repos))!;
+    const insights = buildHomeInsights(dataset, await loadPlanningData(repos, TODAY), TODAY);
+    // November (in progress): dining $990 so far vs about $300 typical.
+    expect(insights[0]).toMatchObject({ kind: 'above_typical', categoryId: ids.dining });
+    expect(insights[0]!.detail).toContain('spent so far in November 2026');
+    expect(insights.map((i) => i.kind)).toContain('largest_flexible');
   });
 });
