@@ -36,15 +36,23 @@ Status legend: ✅ done · 🔜 next · ⏳ later
   - Automatic transfer matching between imported accounts
   - Encrypted export/backup design
 
-## Phase 3: Savings optimization 🔜
+## Phase 3: Savings optimization ✅ (with follow-ups)
 
-- Savings goal management; required monthly contribution; projected completion date
-- Expense flexibility settings (essential flag, minimum spend, disruption weight)
-- Deterministic optimizer (minimize weighted disruption subject to the required savings, with
-  per-category floors). Strategies: fastest, balanced, comfort-first, and custom
-- Infeasibility explanations with realistic alternatives
-- What-if scenarios (income or rent changes) and scenario comparison
-- Deterministic insights on Home
+- ✅ Savings goals: create, edit, delete, priority, deadline or monthly amount, and optional
+  linking to an account balance
+- ✅ Typical-month baseline from up to three completed months
+- ✅ Required monthly contribution (rounded up), projected completion date, and status
+- ✅ Expense flexibility settings: essential flag, minimum monthly spend, and "how hard to cut"
+- ✅ Deterministic optimizer with fastest, balanced, comfort-first, and custom strategies.
+  See [ADR 0008](decisions/0008-savings-optimizer.md)
+- ✅ Out-of-reach explanations with alternatives (later deadline, lower target, extra income)
+- ✅ Several goals funded in priority order from one surplus
+- ✅ What-if scenarios (income and per-category changes) and strategy comparison
+- 🔜 Follow-ups:
+  - Exercise the goal screens by hand on the simulator
+  - Deterministic insights on Home (for example, the largest flexible category)
+  - Save a chosen plan as a `SavingsScenario` and track adherence
+  - Account for irregular and annual expenses in the baseline
 
 ## Phase 4: Banking integration ⏳
 

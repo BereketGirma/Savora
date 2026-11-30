@@ -339,6 +339,15 @@ export function createTransactionRepository(db: SqlDriver, deps: DbDeps) {
       return rows.map(toTransaction);
     },
 
+    /** Calendar months (`YYYY-MM`) that contain at least one transaction, newest first. */
+    async monthsWithData(limit = 24): Promise<string[]> {
+      const rows = await db.all<{ month: string }>(
+        `SELECT DISTINCT substr(date, 1, 7) AS month FROM transactions ORDER BY month DESC LIMIT ?`,
+        [limit],
+      );
+      return rows.map((row) => row.month);
+    },
+
     async latestDate(): Promise<IsoDate | null> {
       const row = await db.first<{ latest: string | null }>(
         'SELECT MAX(date) AS latest FROM transactions',

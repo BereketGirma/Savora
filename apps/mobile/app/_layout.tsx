@@ -33,6 +33,8 @@ export default function RootLayout() {
             options={{ presentation: 'modal', title: 'Category' }}
           />
           <Stack.Screen name="import" options={{ title: 'Import CSV' }} />
+          <Stack.Screen name="goal/[id]" options={{ title: 'Goal' }} />
+          <Stack.Screen name="goal-form" options={{ presentation: 'modal', title: 'Goal' }} />
         </Stack>
       </DatabaseGate>
     </DatabaseProvider>

@@ -9,5 +9,7 @@
       "@/*": ["./*"]
     }
   },
-  "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts"]
+  "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts"],
+  // Tests run in Node (Vitest) and are checked by tsconfig.test.json, which adds Node types.
+  "exclude": ["**/*.test.ts", "node_modules"]
 }

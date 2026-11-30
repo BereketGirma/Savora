@@ -23,6 +23,11 @@ export const SavingsGoalSchema = z.object({
   priority: GoalPrioritySchema,
   /** Planned monthly contribution chosen by the user, if any. */
   monthlyContributionMinor: NonNegativeMinorUnitsSchema.nullable(),
+  /**
+   * Account whose balance counts as the amount saved. When set, the account balance replaces
+   * `currentAmountMinor` for progress and planning, so progress follows real transactions.
+   */
+  linkedAccountId: IdSchema.nullable(),
   createdAt: IsoDateTimeSchema,
 });
 export type SavingsGoal = z.infer<typeof SavingsGoalSchema>;

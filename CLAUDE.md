@@ -1,7 +1,7 @@
 # Savora: context for Claude Code
 
 Privacy-first, local-first personal finance planner. Expo SDK 58 / React Native 0.88 / TypeScript 6,
-npm workspaces monorepo. Current phase: **Phase 2 (offline financial management)** (see
+npm workspaces monorepo. Current phase: **Phase 3 (savings optimization)** (see
 `docs/roadmap.md`). Do not implement later phases unless asked.
 
 ## Commands (run from repo root)
@@ -20,6 +20,9 @@ npm workspaces monorepo. Current phase: **Phase 2 (offline financial management)
 
 - `packages/finance-models`: Zod schemas + `z.infer` types. Single source of truth for entities.
 - `packages/finance-core`: pure, deterministic financial math. Every function needs unit tests.
+  Planning lives here too (`baseline`, `optimizer`, `goal-plan`, `allocation`, `explain`; see
+  ADR 0008). Use `ceilDiv`/`roundDiv` for money division. Optimizer changes must keep the
+  property tests in `optimizer.test.ts` passing.
 - `packages/finance-import`: CSV parse, detect, and map to drafts. Pure strings; no file I/O.
 - `packages/finance-db`: migrations + repositories on the `SqlDriver` interface. Tests use
   `node:sqlite` (`src/test-utils`, never exported). **Migrations are append-only.** Never edit a
@@ -28,7 +31,8 @@ npm workspaces monorepo. Current phase: **Phase 2 (offline financial management)
   `advisor`, `settings`. Use `Tabs` from `expo-router/js-tabs` (the root export is deprecated).
 - `apps/mobile/services/`: UI-free view-model logic, tested with Vitest. Use relative imports
   here (no `@/` alias) so Vitest can resolve them. `services/database/` and `read-csv-file.ts`
-  wrap native modules and are not unit-tested.
+  wrap native modules and are not unit-tested. `*.test.ts` files are type-checked by
+  `apps/mobile/tsconfig.test.json` (with Node types), not by the app's tsconfig.
 - Data access in screens: `useQuery((repos) => …, [deps])` to read and `useMutation()` to write
   (it bumps the Zustand data version so queries reload). Forms: a loader component plus a form
   component that initializes `useState` from props. Don't set state from effects.

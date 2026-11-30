@@ -12,3 +12,4 @@ rewrite accepted ones; supersede them instead.
 | [0005](0005-deterministic-calculations-over-ai.md)    | Deterministic calculations; AI only explains       | Accepted |
 | [0006](0006-encrypted-local-database.md)              | Encrypted local database with SQLCipher            | Accepted |
 | [0007](0007-sql-driver-abstraction.md)                | Repositories behind a minimal SQL driver interface | Accepted |
+| [0008](0008-savings-optimizer.md)                     | Deterministic savings optimizer                    | Accepted |

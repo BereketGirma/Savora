@@ -86,6 +86,27 @@ export const MIGRATIONS: readonly Migration[] = [
       }
     },
   },
+  {
+    version: 2,
+    name: 'savings goals',
+    up: async (tx) => {
+      await tx.exec(`
+        CREATE TABLE savings_goals (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          target_amount_minor INTEGER NOT NULL CHECK (target_amount_minor > 0),
+          current_amount_minor INTEGER NOT NULL CHECK (current_amount_minor >= 0),
+          currency TEXT NOT NULL CHECK (length(currency) = 3),
+          deadline TEXT,
+          priority TEXT NOT NULL CHECK (priority IN ('high','medium','low')),
+          monthly_contribution_minor INTEGER
+            CHECK (monthly_contribution_minor IS NULL OR monthly_contribution_minor >= 0),
+          linked_account_id TEXT REFERENCES accounts (id) ON DELETE SET NULL,
+          created_at TEXT NOT NULL
+        ) STRICT;
+      `);
+    },
+  },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1]!.version;
