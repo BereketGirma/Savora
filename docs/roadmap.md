@@ -12,20 +12,31 @@ Status legend: ✅ done · 🔜 next · ⏳ later
 - ✅ Home dashboard rendered from an opt-in, clearly labeled demo dataset
 - ✅ Documentation and ADRs
 
-## Phase 2: Offline financial management 🔜
+## Phase 2: Offline financial management ✅ (with follow-ups)
 
-- `packages/finance-db`: SQLite schema, migrations, and repositories
-- Database encryption with SQLCipher via `expo-sqlite` (requires an Expo development build) and a
-  random key stored in `expo-secure-store`. Encryption must be verified by a test that the database
-  file cannot be opened without the key.
-- Account CRUD, manual transactions, categories and categorization
-- CSV import: column auto-detection, manual mapping, validation, duplicate detection, review
-  screen, saved mappings, and hardening against malformed or hostile files
-- "Delete all local data" control
-- Mobile component tests (jest-expo + React Native Testing Library)
-- Introduce Zustand for shared client state if needed
+- ✅ `packages/finance-db`: STRICT SQLite schema, append-only migrations, repositories, and
+  real-SQLite tests
+- ✅ SQLCipher encryption with a SecureStore key, failing closed without SQLCipher. Verified
+  manually on an iOS simulator
+- ✅ Accounts (create, edit, delete with cascade) with exact SQL balances
+- ✅ Manual transactions, transfers (two linked legs), and editable categories with an essential
+  flag
+- ✅ CSV import: delimiter, header, column, date-order, and decimal detection; manual mapping with
+  live preview; validation; duplicate detection; review screen; saved mappings; size, row,
+  column, and field limits
+- ✅ Category suggestions from the user's own history (deterministic, on-device)
+- ✅ "Delete all local data" (database file + key)
+- ✅ Zustand used for the data-version store
+- 🔜 Follow-ups:
+  - Exercise the form and import screens by hand on the simulator
+  - Verify encryption on Android and on a physical iPhone
+  - Mobile component tests (jest-expo + React Native Testing Library)
+  - Native date picker
+  - Bulk re-categorization UI ("apply to all from this merchant")
+  - Automatic transfer matching between imported accounts
+  - Encrypted export/backup design
 
-## Phase 3: Savings optimization ⏳
+## Phase 3: Savings optimization 🔜
 
 - Savings goal management; required monthly contribution; projected completion date
 - Expense flexibility settings (essential flag, minimum spend, disruption weight)

@@ -13,37 +13,50 @@
 ## Layers
 
 ```text
-┌──────────────────────────────────────────────────────────────┐
-│ apps/mobile (Expo + Expo Router)                             │
-│   app/          routes & screens (thin)                      │
-│   components/   presentational, typed, accessible            │
-│   services/     pure view-model builders (no React)          │
-│   demo/         isolated fictional dataset                   │
-└───────────────┬──────────────────────────────────────────────┘
-                │ imports
-┌───────────────▼───────────────┐   ┌──────────────────────────┐
-│ @savora/finance-core          │──►│ @savora/finance-models   │
-│ money, cash flow, balances,   │   │ Zod schemas + TS types   │
-│ goal progress (pure, tested)  │   │ (trust-boundary parsing) │
-└───────────────────────────────┘   └──────────────────────────┘
-        ▲ future consumers: apps/desktop, CLI tools, Phase 5 AI tool layer
+┌──────────────────────────────────────────────────────────────────────────┐
+│ apps/mobile (Expo + Expo Router)                                         │
+│   app/          routes & screens (thin)                                  │
+│   components/   presentational, typed, accessible                        │
+│   hooks/        database context, useQuery/useMutation                   │
+│   stores/       Zustand: data-version counter that triggers re-queries   │
+│   services/     pure view models (Vitest) + database/ (expo-sqlite glue) │
+│   demo/         isolated fictional dataset                               │
+└──────┬──────────────────────┬────────────────────────────┬───────────────┘
+       │                      │                            │
+┌──────▼──────────────┐ ┌─────▼────────────────┐ ┌─────────▼──────────────┐
+│ @savora/finance-db  │ │ @savora/finance-     │ │ @savora/finance-core   │
+│ SqlDriver interface │ │ import               │ │ money, cash flow,      │
+│ migrations, repos   │ │ CSV parse, detect,   │ │ balances, goals,       │
+│ (node:sqlite tests) │ │ map → drafts         │ │ merchant keys, dupes   │
+└──────┬──────────────┘ └─────┬────────────────┘ └─────────┬──────────────┘
+       └──────────────────────┴──────────┬─────────────────┘
+                              ┌──────────▼─────────────┐
+                              │ @savora/finance-models │
+                              │ Zod schemas + types    │
+                              └────────────────────────┘
 ```
+
+None of the packages import React, React Native, or Expo, so all of them can be reused by the
+future desktop app, CLI tools, and the Phase 5 AI tool layer.
 
 Planned additions (not yet created):
 
-| Component                 | Phase | Purpose                                                           |
-| ------------------------- | ----- | ----------------------------------------------------------------- |
-| `packages/finance-db`     | 2     | SQLite schema, migrations, and repositories (SQLCipher on mobile) |
-| `services/bank-connector` | 4     | Minimal server that holds Plaid secrets and exchanges tokens      |
-| `apps/desktop`            | 6     | Electron + React shell reusing the shared packages                |
+| Component                 | Phase | Purpose                                                      |
+| ------------------------- | ----- | ------------------------------------------------------------ |
+| `services/bank-connector` | 4     | Minimal server that holds Plaid secrets and exchanges tokens |
+| `apps/desktop`            | 6     | Electron + React shell reusing the shared packages           |
 
 ## Dependency rules
 
 - `finance-models` depends only on `zod`.
-- `finance-core` depends only on `finance-models` (types). It must not import React, React
-  Native, Expo, storage, or network modules. ESLint enforces this for `packages/**`.
-- `apps/mobile/services` may import shared packages but not React or React Native, which keeps
-  them unit-testable in Node.
+- `finance-core` depends only on `finance-models`.
+- `finance-import` depends on `finance-core` and `finance-models`. It is pure string processing
+  with no I/O; reading files is the app's job.
+- `finance-db` depends on `finance-core` and `finance-models`, and talks to SQLite only through
+  the `SqlDriver` interface ([ADR 0007](decisions/0007-sql-driver-abstraction.md)).
+- ESLint blocks `react`, `react-native`, and `expo*` imports throughout `packages/**`.
+- `apps/mobile/services` (except `services/database/` and `read-csv-file.ts`, which wrap native
+  modules) must not import React or React Native, which keeps them unit-testable in Node.
 - Screens compose components and call services. Business logic does not live in components.
 
 ## Workspace mechanics
@@ -78,24 +91,74 @@ Conventions and deviations from the original brief:
 | Dates are `YYYY-MM-DD` strings; instants are ISO 8601 with offset                 | Avoids time-zone drift for calendar dates.                                                               |
 | IDs are UUIDs generated on-device                                                 | No server issues IDs.                                                                                    |
 
+## Persistence
+
+- SQLite via `expo-sqlite` with SQLCipher. See [ADR 0006](decisions/0006-encrypted-local-database.md)
+  and [docs/privacy.md](privacy.md).
+- Tables: `accounts`, `categories` (seeded with editable defaults), `transactions`, and
+  `import_mappings`. All are `STRICT`, with `CHECK` constraints mirroring the Zod schemas.
+  `Budget`, `SavingsGoal`, `RecurringPayment`, and scenario tables arrive with the features that
+  use them.
+- Deleting an account deletes its transactions (`ON DELETE CASCADE`) and turns surviving transfer
+  legs in other accounts into ordinary transactions. Deleting a category makes its transactions
+  uncategorized.
+- Account balances are computed with `SUM` in SQLite (exact 64-bit integers). A test asserts that
+  this matches `finance-core`'s `accountBalanceMinor`.
+
+## CSV import pipeline
+
+```text
+pick file ─► parseCsv ─► detectMapping / saved mapping ─► user edits mapping (live preview)
+   (app)     (limits,     (headers, content, date order,
+             delimiter)    decimal separator)
+         ─► applyMapping ─► detectDuplicates + category suggestions ─► review ─► importDrafts
+            (exact drafts    (against the account's existing rows       (user     (one atomic
+             or row errors)   ±3 days; in-file repeats)                  toggles)   transaction)
+```
+
+- Hard limits: 5 MB, 20,000 rows, 100 columns, and 2,000 characters per field. Unterminated
+  quotes fail with a line number. Control characters are stripped.
+- Amounts are parsed from strings to minor units without floating point. Ambiguous digit
+  grouping and excess decimal places are rejected rather than rounded.
+- Ambiguous date order (01/02/2026) is surfaced for the user to confirm.
+- Duplicate detection is deterministic. Each existing transaction can match at most one
+  imported row, with the strongest rules applied first. Likely duplicates start excluded and
+  possible duplicates start included; the user decides either way.
+- Categories are suggested from the user's own most recent choice for the same merchant key.
+  Nothing is sent anywhere.
+- The picker's cached copy of the CSV is deleted right after reading.
+
 ## Mobile app
 
-- **Navigation:** Expo Router. The root `Stack` contains a `(tabs)` group with Home, Activity,
-  Goals, Advisor, and Settings, using `Tabs` from `expo-router/js-tabs`.
+- **Navigation:** Expo Router. The root `Stack` contains the `(tabs)` group (Home, Activity,
+  Goals, Advisor, Settings) plus modal form routes (`account-form`, `transaction-form`,
+  `transfer-form`, `category-form`) and the `categories` and `import` screens.
+- **Startup gate:** `DatabaseProvider` opens the encrypted database, and `DatabaseGate` renders
+  the app only when it is ready. Otherwise it shows a clear explanation, for example in Expo Go or
+  when the database can't be decrypted.
+- **Data access:** `useQuery(load, deps)` reads through the repositories. `useMutation()` writes
+  and then bumps a Zustand `version` counter, so every mounted query reloads. There is no
+  separate cache layer.
+- **Forms:** a loader component fetches the record, then renders a form that initializes its
+  state once from props. Repository `ValidationError`s are shown to the user; other errors get a
+  generic message.
 - **Styling:** React Native `StyleSheet` with typed theme tokens. See
   [ADR 0004](decisions/0004-styling-stylesheet-tokens.md).
-- **State:** local component state is sufficient in Phase 1. Zustand will be introduced when there
-  is genuinely shared client state (for example, the active database session and preferences in
-  Phase 2).
-- **Data flow:** a screen obtains a `FinanceDataset` (currently only the opt-in demo dataset),
-  passes it to `buildDashboard`, which calls `finance-core`, and renders the resulting view
-  model. Phase 2 swaps the dataset source for the encrypted local database. `FinanceDataset.source`
-  travels with the data so the UI can always label demo figures.
+- **Dashboard data:** Home summarizes the latest month that has transactions, in the primary
+  currency (the one most accounts use). Other-currency transactions are counted and noted, not
+  converted. The demo dataset remains available as a labeled preview when there is no data.
 
 ## Testing
 
 - Vitest runs `packages/*/src/**/*.test.ts` and `apps/mobile/services/**/*.test.ts`.
+- `finance-db` tests run migrations and repositories against real SQLite (`node:sqlite`,
+  in-memory). They cover constraints, cascades, transfers, atomic imports, search escaping, and
+  pagination.
+- `finance-import` tests cover RFC 4180 edge cases, limits, hostile input, several bank layouts
+  (signed, split debit/credit, headerless semicolon with comma decimals, and credit-card sign
+  inversion), and exact amount parsing.
 - `finance-core` functions are tested for correctness, edge cases (empty input, overflow, currency
   mismatch, fractional amounts), and the product-brief example ($3,200 income / $2,450 expenses).
 - The demo dataset is validated against the shared schemas in tests.
-- React Native component tests (jest-expo + RNTL) are planned for Phase 2.
+- React Native component tests (jest-expo + RNTL) are not set up yet. Encryption is verified
+  manually on a simulator build (see `docs/privacy.md`).

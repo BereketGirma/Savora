@@ -12,6 +12,8 @@
   },
   "scripts": {
     "mobile": "npm run start --workspace @savora/mobile",
+    "mobile:ios": "npm run ios --workspace @savora/mobile",
+    "mobile:android": "npm run android --workspace @savora/mobile",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",

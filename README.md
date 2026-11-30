@@ -10,46 +10,55 @@ than show where money went.
   units (cents), never from an LLM.
 - **Works offline.** Internet access is never required for core features.
 
-> **Status: Phase 1 (mobile foundation).** The app has navigation, a theme, shared data models, and
-> a dashboard that can be previewed with clearly labeled **demo data**. It does **not** yet store
-> real financial data, encrypt anything, import CSVs, connect to banks, or include AI. See
+> **Status: Phase 2 (offline financial management).** You can create accounts, record
+> transactions and transfers, categorize spending, and import bank CSV exports with duplicate
+> detection. Everything is stored in an **encrypted** on-device database. Savings goals,
+> optimization, bank connections, and AI are not built yet. See
 > [Current limitations](#current-limitations) and [docs/roadmap.md](docs/roadmap.md).
 
 ## Requirements
 
-| Tool                | Version                                                |
-| ------------------- | ------------------------------------------------------ |
-| Node.js             | 22 LTS or newer (`.nvmrc` pins 22)                     |
-| npm                 | 10+ (ships with Node 22)                               |
-| Device or simulator | Expo Go (SDK 58), or Xcode / Android Studio simulators |
+| Tool    | Version                                                        |
+| ------- | -------------------------------------------------------------- |
+| Node.js | 22 LTS or newer (`.nvmrc` pins 22)                             |
+| npm     | 10+ (ships with Node 22)                                       |
+| iOS     | Xcode with an iOS simulator, plus CocoaPods                    |
+| Android | Android Studio with an emulator (not yet verified for Phase 2) |
 
-The Phase 1 app uses only modules bundled in Expo Go, so no native build is needed yet. Phase 2
-(SQLCipher) will require an [Expo development build](https://docs.expo.dev/develop/development-builds/introduction/).
+Savora stores data with SQLCipher, which **Expo Go does not include**. You need a
+[development build](https://docs.expo.dev/develop/development-builds/introduction/). In Expo Go,
+the app starts but deliberately refuses to store data and explains why.
 
 ## Getting started
 
 ```bash
-npm install          # installs every workspace from the repo root
-npm run mobile       # starts the Expo dev server for apps/mobile
+npm install             # installs every workspace from the repo root
+npm run mobile:ios      # builds the native iOS app (first run takes several minutes) and starts Metro
+# or: npm run mobile:android
 ```
 
-Then press `i` (iOS simulator) or `a` (Android emulator), or scan the QR code with Expo Go.
-On the Home tab, tap **Preview with demo data** to see the dashboard.
+After the first native build, `npm run mobile` starts Metro for the installed app. Rebuild with
+`mobile:ios` / `mobile:android` whenever native dependencies or `app.json` plugins change.
+
+Start in **Activity → Add account**, then add transactions or use **Import CSV**. With no data,
+Home offers a **Preview with demo data** option, which is clearly labeled and never saved.
 
 ## Commands
 
 Run everything from the repository root.
 
-| Command                | What it does                                                    |
-| ---------------------- | --------------------------------------------------------------- |
-| `npm run mobile`       | Start the Expo dev server                                       |
-| `npm run typecheck`    | Strict `tsc --noEmit` in every workspace                        |
-| `npm run lint`         | ESLint (Expo config + project rules) across the monorepo        |
-| `npm run lint:fix`     | ESLint with autofix                                             |
-| `npm run format`       | Prettier write                                                  |
-| `npm run format:check` | Prettier check                                                  |
-| `npm test`             | Vitest unit tests (shared packages + mobile services)           |
-| `npm run validate`     | typecheck → lint → format check → tests (run before committing) |
+| Command                  | What it does                                                           |
+| ------------------------ | ---------------------------------------------------------------------- |
+| `npm run mobile`         | Start Metro for an installed development build                         |
+| `npm run mobile:ios`     | Build and run the iOS development build                                |
+| `npm run mobile:android` | Build and run the Android development build                            |
+| `npm run typecheck`      | Strict `tsc --noEmit` in every workspace                               |
+| `npm run lint`           | ESLint (Expo config + project rules) across the monorepo               |
+| `npm run lint:fix`       | ESLint with autofix                                                    |
+| `npm run format`         | Prettier write                                                         |
+| `npm run format:check`   | Prettier check                                                         |
+| `npm test`               | Vitest: shared packages, real-SQLite repository tests, mobile services |
+| `npm run validate`       | typecheck → lint → format check → tests (run before committing)        |
 
 Mobile-only, from `apps/mobile`: `npx expo-doctor` (dependency health) and
 `npx expo install <pkg>` (**always** use this to add Expo/RN packages so versions match the SDK).
@@ -60,34 +69,35 @@ Mobile-only, from `apps/mobile`: `npx expo-doctor` (dependency health) and
 savora/
 ├── apps/
 │   ├── mobile/                 Expo + Expo Router app (iOS/Android)
-│   │   ├── app/                Routes only: _layout.tsx and (tabs)/{index,activity,goals,advisor,settings}
+│   │   ├── app/                Routes: (tabs)/, form modals, categories, import
 │   │   ├── components/         Reusable, typed UI components (PascalCase files)
-│   │   ├── services/           Pure, UI-free view-model logic (unit tested with Vitest)
-│   │   ├── demo/               Isolated, fictional demo dataset — never persisted
+│   │   ├── hooks/              Database context, useQuery / useMutation
+│   │   ├── services/           Pure view-model logic (Vitest) + database/ native glue
+│   │   ├── stores/             Zustand data-version store
+│   │   ├── demo/               Isolated, fictional demo dataset (never persisted)
 │   │   ├── theme/              Color, spacing, radius, and typography tokens
 │   │   └── assets/
 │   └── desktop/README.md       Future Electron app (not started)
 ├── packages/
-│   ├── finance-models/         Zod schemas + inferred types for all entities (no React/RN)
-│   └── finance-core/           Deterministic money & cash-flow calculations (no React/RN)
-├── docs/
-│   ├── architecture.md
-│   ├── roadmap.md
-│   ├── privacy.md
-│   └── decisions/              Architecture decision records (ADRs)
+│   ├── finance-models/         Zod schemas + inferred types for all entities
+│   ├── finance-core/           Money math, cash flow, merchant keys, duplicate detection
+│   ├── finance-import/         CSV parsing, column detection, row validation
+│   └── finance-db/             SQLite migrations + repositories behind a driver interface
+├── docs/                       architecture, roadmap, privacy, decisions/ (ADRs)
 ├── CLAUDE.md                   Context and rules for AI coding sessions
 ├── eslint.config.mjs · vitest.config.mts · tsconfig.base.json · .prettierrc.json
 └── package.json                npm workspaces root
 ```
 
-`packages/finance-db` and `services/bank-connector` are deliberately **not** created yet; they
-arrive in Phases 2 and 4. See [docs/architecture.md](docs/architecture.md).
+None of the packages depend on React, React Native, or Expo. `services/bank-connector` arrives in
+Phase 4. See [docs/architecture.md](docs/architecture.md).
 
 ## Architecture in brief
 
 ```text
-apps/mobile (UI) ──► apps/mobile/services (view models) ──► @savora/finance-core ──► @savora/finance-models
-                                                                (pure math)              (types + Zod)
+apps/mobile ──► services (view models) ──► finance-db ─┐
+                                       ├─► finance-import ─┼─► finance-core ──► finance-models
+                                       └──────────────────┘   (pure math)      (types + Zod)
 ```
 
 - Shared packages are plain TypeScript consumed **as source** (`main: ./src/index.ts`); Metro and
@@ -98,22 +108,29 @@ apps/mobile (UI) ──► apps/mobile/services (view models) ──► @savora/
   the display boundary (`formatMoney`). See [ADR 0003](docs/decisions/0003-integer-minor-units.md).
 - Transaction amounts are signed: **positive = inflow, negative = outflow**. Transfers between the
   user's own accounts (`transferGroupId !== null`) are neither income nor spending.
+- Storage is SQLCipher-encrypted SQLite. The app fails closed if encryption is unavailable. See
+  [ADR 0006](docs/decisions/0006-encrypted-local-database.md) and [docs/privacy.md](docs/privacy.md).
 
 ## Current limitations
 
-- **No persistence.** Nothing is stored. There is no database yet, and no encryption (planned for
-  Phase 2; see [docs/privacy.md](docs/privacy.md)). Savora does **not** currently claim any data is
-  encrypted.
-- The Home dashboard shows only opt-in demo data, always under a "DEMO DATA" banner. Activity,
-  Goals, and Advisor show honest empty states.
-- No CSV import, bank connections, recurring-payment detection, optimization engine, or AI.
-- Light theme only. Locale formatting is fixed to `en-US` for now.
-- Mobile **component** tests are not set up yet (only pure services are tested). Adding
-  `jest-expo` + React Native Testing Library is a Phase 2 task.
+- **Expo Go is not supported** for real data (no SQLCipher). Use a development build.
+- Encryption was verified manually on an iOS simulator. Android and physical devices have not
+  been verified yet, and there is no automated on-device test.
+- On the simulator, only app launch and the empty Home screen were checked. The account,
+  transaction, transfer, category, and import screens have **not** been exercised by hand or by
+  UI tests yet. Their logic is covered by unit tests.
+- Mobile **component** tests (jest-expo + React Native Testing Library) are not set up yet.
+- Dates are typed as `YYYY-MM-DD` with Today/Yesterday shortcuts. There is no native date picker.
+- Transfers can be created and deleted but not edited. No automatic transfer detection across
+  imported accounts. No bulk re-categorization UI yet (the repository supports it).
+- No multi-currency conversion. Home summarizes the most common account currency and notes any
+  excluded transactions.
+- No data export or backup. Losing the device or its keychain means losing the data, by design.
+- Goals, the optimizer, recurring-payment detection, bank sync, and AI are not implemented.
+- Light theme only. Locale formatting is fixed to `en-US`.
 - `npm audit` reports moderate advisories in `minimatch`, pulled in by Expo CLI tooling
-  (`@expo/fingerprint`). That is development tooling and is not shipped in the app bundle. It
-  will be resolved by an Expo patch release; `npm audit fix --force` is not recommended because
-  it would downgrade Expo packages.
+  (`@expo/fingerprint`). That is development tooling and is not shipped in the app bundle.
+  `npm audit fix --force` is not recommended because it would downgrade Expo packages.
 
 ## Documentation
 
