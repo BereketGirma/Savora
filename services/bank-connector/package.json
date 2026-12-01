@@ -1,0 +1,20 @@
+{
+  "name": "@savora/bank-connector",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Minimal, stateless bridge between the Savora app and Plaid. Holds the Plaid secret so the app never does.",
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/main.ts",
+    "generate-token": "tsx src/generate-token.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@savora/finance-core": "*",
+    "@savora/finance-models": "*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15"
+  }
+}

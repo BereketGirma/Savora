@@ -41,7 +41,7 @@ describe('migration 2', () => {
     );
     // Drop everything added after v1 (newest first, respecting foreign keys).
     await db.exec(
-      'DROP TABLE scenario_adjustments; DROP TABLE savings_scenarios; DROP TABLE savings_goals; PRAGMA user_version = 1;',
+      'DROP TABLE bank_account_links; DROP TABLE bank_connections; DROP TABLE recurring_payments; DROP TABLE scenario_adjustments; DROP TABLE savings_scenarios; DROP TABLE savings_goals; PRAGMA user_version = 1;',
     );
     await migrate(db, deps);
     expect(await db.first<{ n: number }>('SELECT COUNT(*) AS n FROM accounts')).toEqual({ n: 1 });

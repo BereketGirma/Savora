@@ -32,6 +32,11 @@ export const RecurringPaymentSchema = z.object({
   nextExpectedDate: IsoDateSchema.nullable(),
   /** Detection confidence in [0, 1]. User-created entries use 1. */
   confidence: z.number().min(0).max(1),
+  /**
+   * Stable key of the detected pattern (normalized merchant + direction). Links the user's
+   * confirm/dismiss decision to future detections of the same pattern. `null` if user-created.
+   */
+  detectionKey: z.string().min(1).max(300).nullable(),
   status: RecurringPaymentStatusSchema,
   createdAt: IsoDateTimeSchema,
 });

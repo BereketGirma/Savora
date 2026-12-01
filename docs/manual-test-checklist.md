@@ -84,6 +84,31 @@ Date,Description,Amount
 - [ ] Spending well above the typical month in a category produces an "above your typical month"
       insight.
 
+## Recurring payments
+
+- [ ] With a few months of history (the sample CSV works), Activity → Recurring suggests Rent,
+      Payroll, and Video streaming with a match percentage.
+- [ ] Confirm one and dismiss another. Confirmed shows a monthly total, and dismissed is hidden
+      behind "Show dismissed".
+- [ ] A confirmed payment due within 14 days appears under "Upcoming payments" on Home.
+- [ ] "Not recurring" and "Restore" return a pattern to the suggestions.
+
+## Bank connections (mock mode)
+
+- [ ] On the Mac: set up `services/bank-connector/.env` (see its README), then run
+      `npm run connector`. It prints a URL.
+- [ ] Settings → Bank connections: enter the URL (simulator: `http://127.0.0.1:8787`) and pairing
+      token, then Save and test. It shows "mock mode".
+- [ ] A wrong token shows "The pairing token does not match the connector."
+- [ ] Connect a bank: two accounts are offered. Turn one off, then Add and sync. Only the chosen
+      account appears in Activity, with a balance matching the mock bank.
+- [ ] Sync now again: "0 new". The connector log shows only method, path, status, and duration.
+- [ ] Recurring now suggests Netflix, Spotify, Rent, and Payroll from the synced data.
+- [ ] Stop the connector, then Sync now: a clear "could not reach" message, and the connection
+      shows an error.
+- [ ] Disconnect, keeping data: the connection disappears and the transactions remain.
+      Reconnect, then disconnect and delete data: that account disappears.
+
 ## Data deletion
 
 - [ ] Settings → Delete all local data → confirm. The app returns to empty states.

@@ -16,6 +16,7 @@ import {
   type OpenDatabase,
   openEncryptedDatabase,
 } from '@/services/database/open-database';
+import { deleteBankSecrets } from '@/services/bank/secure-tokens';
 import { useDataVersion } from '@/stores/data-version';
 
 export type DatabaseState =
@@ -83,8 +84,14 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
 
   const resetAllData = useCallback(async () => {
     const current = databaseRef.current;
+    // Bank access tokens live in secure storage, keyed by connection; find them before the
+    // database (which knows the connection ids) is deleted.
+    const connectionIds = current
+      ? (await current.repositories.bankConnections.list().catch(() => [])).map((c) => c.id)
+      : [];
     apply({ status: 'opening' });
     await current?.close();
+    await deleteBankSecrets(connectionIds);
     await deleteAllLocalData();
     apply(await open());
     bump();

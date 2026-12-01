@@ -13,3 +13,4 @@ export * from './allocation';
 export * from './explain';
 export * from './insights';
 export * from './adherence';
+export * from './recurring';

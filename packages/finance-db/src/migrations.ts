@@ -137,6 +137,54 @@ export const MIGRATIONS: readonly Migration[] = [
       `);
     },
   },
+  {
+    version: 4,
+    name: 'recurring payments',
+    up: async (tx) => {
+      await tx.exec(`
+        CREATE TABLE recurring_payments (
+          id TEXT PRIMARY KEY,
+          merchant TEXT NOT NULL,
+          account_id TEXT REFERENCES accounts (id) ON DELETE SET NULL,
+          category_id TEXT REFERENCES categories (id) ON DELETE SET NULL,
+          expected_amount_minor INTEGER NOT NULL,
+          currency TEXT NOT NULL CHECK (length(currency) = 3),
+          frequency TEXT NOT NULL CHECK (frequency IN ('weekly','biweekly','monthly','quarterly','yearly')),
+          next_expected_date TEXT,
+          confidence REAL NOT NULL CHECK (confidence BETWEEN 0 AND 1),
+          status TEXT NOT NULL CHECK (status IN ('suggested','confirmed','dismissed')),
+          detection_key TEXT UNIQUE,
+          created_at TEXT NOT NULL
+        ) STRICT;
+      `);
+    },
+  },
+  {
+    version: 5,
+    name: 'bank connections',
+    up: async (tx) => {
+      // Access tokens are deliberately NOT stored here; they live only in secure storage.
+      await tx.exec(`
+        CREATE TABLE bank_connections (
+          id TEXT PRIMARY KEY,
+          item_id TEXT NOT NULL UNIQUE,
+          institution_name TEXT,
+          status TEXT NOT NULL CHECK (status IN ('active','error','disconnected')),
+          cursor TEXT,
+          last_synced_at TEXT,
+          last_error TEXT,
+          created_at TEXT NOT NULL
+        ) STRICT;
+
+        CREATE TABLE bank_account_links (
+          connection_id TEXT NOT NULL REFERENCES bank_connections (id) ON DELETE CASCADE,
+          bank_account_id TEXT NOT NULL,
+          account_id TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+          PRIMARY KEY (connection_id, bank_account_id)
+        ) STRICT;
+      `);
+    },
+  },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1]!.version;

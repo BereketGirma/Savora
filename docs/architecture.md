@@ -39,12 +39,11 @@
 None of the packages import React, React Native, or Expo, so all of them can be reused by the
 future desktop app, CLI tools, and the Phase 5 AI tool layer.
 
-Planned additions (not yet created):
+`services/bank-connector` is a separate Node process (run on your own computer) that holds the
+Plaid secret and relays bank data. It depends on `finance-models` (the shared API contract) and
+`finance-core` (exact amount parsing). See [ADR 0009](decisions/0009-bank-connector.md).
 
-| Component                 | Phase | Purpose                                                      |
-| ------------------------- | ----- | ------------------------------------------------------------ |
-| `services/bank-connector` | 4     | Minimal server that holds Plaid secrets and exchanges tokens |
-| `apps/desktop`            | 6     | Electron + React shell reusing the shared packages           |
+Planned addition: `apps/desktop` (Phase 6), an Electron + React shell reusing the shared packages.
 
 ## Dependency rules
 
@@ -55,8 +54,10 @@ Planned additions (not yet created):
 - `finance-db` depends on `finance-core` and `finance-models`, and talks to SQLite only through
   the `SqlDriver` interface ([ADR 0007](decisions/0007-sql-driver-abstraction.md)).
 - ESLint blocks `react`, `react-native`, and `expo*` imports throughout `packages/**`.
-- `apps/mobile/services` (except `services/database/` and `read-csv-file.ts`, which wrap native
-  modules) must not import React or React Native, which keeps them unit-testable in Node.
+- `apps/mobile/services` (except `services/database/`, `services/bank/secure-tokens.ts`, and
+  `read-csv-file.ts`, which wrap native modules) must not import React or React Native, which
+  keeps them unit-testable in Node. Bank sync logic takes a `TokenStore` interface, so its tests
+  run against the real connector (mock mode) and in-memory SQLite.
 - Screens compose components and call services. Business logic does not live in components.
 
 ## Workspace mechanics
@@ -96,10 +97,11 @@ Conventions and deviations from the original brief:
 - SQLite via `expo-sqlite` with SQLCipher. See [ADR 0006](decisions/0006-encrypted-local-database.md)
   and [docs/privacy.md](privacy.md).
 - Tables: `accounts`, `categories` (seeded with editable defaults), `transactions`,
-  `import_mappings`, `savings_goals` (migration 2), and `savings_scenarios` +
-  `scenario_adjustments` (migration 3, saved plans). All are `STRICT`, with `CHECK` constraints
-  mirroring the Zod schemas. `Budget` and `RecurringPayment` tables arrive with the features that
-  use them.
+  `import_mappings`, `savings_goals` (migration 2), `savings_scenarios` +
+  `scenario_adjustments` (migration 3, saved plans), `recurring_payments` (migration 4, user
+  decisions only; suggestions are recomputed), and `bank_connections` + `bank_account_links`
+  (migration 5; **no tokens**). All are `STRICT`, with `CHECK` constraints mirroring the Zod
+  schemas. A `Budget` table arrives with the feature that uses it.
 - A goal may link to an account (`ON DELETE SET NULL`). Its saved amount is then that account's
   balance, so progress follows real transactions.
 - Each goal has at most one saved plan (partial unique index). It is deleted with its goal, and an

@@ -9,6 +9,7 @@ import { InsightsList } from '@/components/InsightsList';
 import { Screen } from '@/components/Screen';
 import { SectionHeader } from '@/components/SectionHeader';
 import { StatusView } from '@/components/StatusView';
+import { UpcomingPayments } from '@/components/UpcomingPayments';
 import { demoDataset } from '@/demo/demo-dataset';
 import { useQuery } from '@/hooks/use-query';
 import { buildDashboard } from '@/services/dashboard';
@@ -16,6 +17,7 @@ import { formatMonth, todayIsoDate } from '@/services/dates';
 import { loadPlanningData } from '@/services/goal-planning';
 import { buildHomeInsights } from '@/services/home-insights';
 import { loadLocalDataset } from '@/services/local-dataset';
+import { loadRecurring, upcomingPayments } from '@/services/recurring';
 import { spacing } from '@/theme';
 
 export default function HomeScreen() {
@@ -27,6 +29,7 @@ export default function HomeScreen() {
       return {
         dataset,
         planning: dataset ? await loadPlanningData(repos, today) : null,
+        upcoming: dataset ? upcomingPayments(await loadRecurring(repos, today), today) : [],
         hasAccounts: (await repos.accounts.list()).length > 0,
       };
     },
@@ -59,6 +62,12 @@ export default function HomeScreen() {
               caption="Based on your transactions; estimates are marked"
             />
             <InsightsList insights={insights} />
+          </>
+        ) : null}
+        {local.data?.upcoming.length ? (
+          <>
+            <SectionHeader title="Upcoming payments" caption="Confirmed recurring, next 14 days" />
+            <UpcomingPayments items={local.data.upcoming} />
           </>
         ) : null}
         <DashboardView model={model} />
