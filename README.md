@@ -10,12 +10,12 @@ than show where money went.
   units (cents), never from an LLM.
 - **Works offline.** Internet access is never required for core features.
 
-> **Status: Phase 3 (savings optimization).** You can track accounts and transactions (manually
-> or from bank CSVs), set savings goals, and get deterministic, explained plans: how much to save
-> each month, which flexible spending to trim, and realistic alternatives when a goal is out of
-> reach. Everything is stored in an **encrypted** on-device database. Bank connections and AI are
-> not built yet. See [Current limitations](#current-limitations) and
-> [docs/roadmap.md](docs/roadmap.md).
+> **Status: Phase 4 (banking integration, mock mode).** You can track accounts and transactions
+> (manually, from bank CSVs, or synced through your own bank connector), see detected recurring
+> payments, set savings goals, and get deterministic, explained plans. Everything is stored in an
+> **encrypted** on-device database. Bank sync currently works with the built-in mock bank; real
+> banks need Plaid keys and the Plaid Link screen. AI is not built yet. See
+> [Current limitations](#current-limitations) and [docs/roadmap.md](docs/roadmap.md).
 
 ## Requirements
 
@@ -48,18 +48,19 @@ Home offers a **Preview with demo data** option, which is clearly labeled and ne
 
 Run everything from the repository root.
 
-| Command                  | What it does                                                           |
-| ------------------------ | ---------------------------------------------------------------------- |
-| `npm run mobile`         | Start Metro for an installed development build                         |
-| `npm run mobile:ios`     | Build and run the iOS development build                                |
-| `npm run mobile:android` | Build and run the Android development build                            |
-| `npm run typecheck`      | Strict `tsc --noEmit` in every workspace                               |
-| `npm run lint`           | ESLint (Expo config + project rules) across the monorepo               |
-| `npm run lint:fix`       | ESLint with autofix                                                    |
-| `npm run format`         | Prettier write                                                         |
-| `npm run format:check`   | Prettier check                                                         |
-| `npm test`               | Vitest: shared packages, real-SQLite repository tests, mobile services |
-| `npm run validate`       | typecheck → lint → format check → tests (run before committing)        |
+| Command                  | What it does                                                                   |
+| ------------------------ | ------------------------------------------------------------------------------ |
+| `npm run mobile`         | Start Metro for an installed development build                                 |
+| `npm run mobile:ios`     | Build and run the iOS development build                                        |
+| `npm run mobile:android` | Build and run the Android development build                                    |
+| `npm run connector`      | Start the optional bank connector ([setup](services/bank-connector/README.md)) |
+| `npm run typecheck`      | Strict `tsc --noEmit` in every workspace                                       |
+| `npm run lint`           | ESLint (Expo config + project rules) across the monorepo                       |
+| `npm run lint:fix`       | ESLint with autofix                                                            |
+| `npm run format`         | Prettier write                                                                 |
+| `npm run format:check`   | Prettier check                                                                 |
+| `npm test`               | Vitest: shared packages, real-SQLite repository tests, mobile services         |
+| `npm run validate`       | typecheck → lint → format check → tests (run before committing)                |
 
 Mobile-only, from `apps/mobile`: `npx expo-doctor` (dependency health) and
 `npx expo install <pkg>` (**always** use this to add Expo/RN packages so versions match the SDK).
@@ -84,14 +85,16 @@ savora/
 │   ├── finance-core/           Money math, cash flow, merchant keys, duplicate detection
 │   ├── finance-import/         CSV parsing, column detection, row validation
 │   └── finance-db/             SQLite migrations + repositories behind a driver interface
+├── services/
+│   └── bank-connector/         Optional local, stateless Plaid bridge (holds the Plaid secret)
 ├── docs/                       architecture, roadmap, privacy, decisions/ (ADRs)
 ├── CLAUDE.md                   Context and rules for AI coding sessions
 ├── eslint.config.mjs · vitest.config.mts · tsconfig.base.json · .prettierrc.json
 └── package.json                npm workspaces root
 ```
 
-None of the packages depend on React, React Native, or Expo. `services/bank-connector` arrives in
-Phase 4. See [docs/architecture.md](docs/architecture.md).
+None of the packages depend on React, React Native, or Expo. See
+[docs/architecture.md](docs/architecture.md).
 
 ## Architecture in brief
 
@@ -129,7 +132,12 @@ apps/mobile ──► services (view models) ──► finance-db ─┐
 - No multi-currency conversion. Home summarizes the most common account currency and notes any
   excluded transactions.
 - No data export or backup. Losing the device or its keychain means losing the data, by design.
-- Recurring-payment detection, bank sync, and AI are not implemented.
+- Bank sync works only with the connector's mock bank. Sandbox and real banks need Plaid keys and
+  the Plaid Link SDK, which is not integrated yet. Phone ↔ connector traffic is plain HTTP on
+  your local network: add TLS before syncing real accounts. Sync is manual.
+- Recurring detection supports weekly, biweekly, monthly, quarterly, and yearly patterns. Other
+  schedules (for example semi-annual) are not detected.
+- AI is not implemented.
 - Light theme only. Locale formatting is fixed to `en-US`.
 - `npm audit` reports moderate advisories in `minimatch`, pulled in by Expo CLI tooling
   (`@expo/fingerprint`). That is development tooling and is not shipped in the app bundle.

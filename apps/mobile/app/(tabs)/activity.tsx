@@ -65,6 +65,11 @@ export default function ActivityScreen() {
               onPress={() => router.push('/transfer-form')}
             />
             <Button label="Import CSV" variant="secondary" onPress={() => router.push('/import')} />
+            <Button
+              label="Recurring"
+              variant="secondary"
+              onPress={() => router.push('/recurring')}
+            />
           </View>
           <SectionHeader title="Accounts" />
           <Card style={styles.accounts}>

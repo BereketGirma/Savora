@@ -34,6 +34,8 @@ export default function RootLayout() {
           />
           <Stack.Screen name="import" options={{ title: 'Import CSV' }} />
           <Stack.Screen name="goal/[id]" options={{ title: 'Goal' }} />
+          <Stack.Screen name="recurring" options={{ title: 'Recurring payments' }} />
+          <Stack.Screen name="bank-connections" options={{ title: 'Bank connections' }} />
           <Stack.Screen name="goal-form" options={{ presentation: 'modal', title: 'Goal' }} />
         </Stack>
       </DatabaseGate>

@@ -9,7 +9,14 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.bereketgirma.savora"
+      "bundleIdentifier": "com.bereketgirma.savora",
+      "infoPlist": {
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": false,
+          "NSAllowsLocalNetworking": true
+        },
+        "NSLocalNetworkUsageDescription": "Savora connects to your own bank connector on this network, only when you sync a bank."
+      }
     },
     "android": {
       "adaptiveIcon": {

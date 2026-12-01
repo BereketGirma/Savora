@@ -1,7 +1,7 @@
 # Savora: context for Claude Code
 
 Privacy-first, local-first personal finance planner. Expo SDK 58 / React Native 0.88 / TypeScript 6,
-npm workspaces monorepo. Current phase: **Phase 3 (savings optimization)** (see
+npm workspaces monorepo. Current phase: **Phase 4 (banking integration, mock mode)** (see
 `docs/roadmap.md`). Do not implement later phases unless asked.
 
 ## Commands (run from repo root)
@@ -27,6 +27,11 @@ npm workspaces monorepo. Current phase: **Phase 3 (savings optimization)** (see
 - `packages/finance-db`: migrations + repositories on the `SqlDriver` interface. Tests use
   `node:sqlite` (`src/test-utils`, never exported). **Migrations are append-only.** Never edit a
   shipped one; add a new version.
+- `services/bank-connector`: optional local Node server (run with `tsx`) holding the Plaid
+  secret. **Stateless**: never persist tokens or transactions, and never log bodies (tests
+  check this). The app↔connector contract lives in `finance-models/bank-connector-api.ts`;
+  change both sides together. Plaid access tokens live only in device secure storage
+  (`services/bank/secure-tokens.ts`), never in SQLite. See ADR 0009.
 - `apps/mobile/app/`: Expo Router routes only. Tabs: `index` (Home), `activity`, `goals`,
   `advisor`, `settings`. Use `Tabs` from `expo-router/js-tabs` (the root export is deprecated).
 - `apps/mobile/services/`: UI-free view-model logic, tested with Vitest. Use relative imports

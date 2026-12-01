@@ -16,7 +16,7 @@ const PRIVACY_FACTS = [
   'Your financial data stays on this device, in an encrypted database.',
   'No analytics, tracking, or advertising SDKs.',
   'No cloud AI services receive your data.',
-  'Bank connections, when added, will be optional and require your explicit approval.',
+  'Bank connections are optional and go only through your own connector. Nothing syncs unless you connect a bank.',
 ];
 
 export default function SettingsScreen() {
@@ -35,7 +35,7 @@ export default function SettingsScreen() {
   const confirmDeleteAll = () =>
     Alert.alert(
       'Delete all local data?',
-      'This permanently erases every account, transaction, category, and saved import format on this device, along with the encryption key. This cannot be undone.',
+      'This permanently erases every account, transaction, category, goal, and saved setting on this device, along with the encryption key and bank access keys. Disconnect banks first if you also want their access revoked. This cannot be undone.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -87,6 +87,18 @@ export default function SettingsScreen() {
           title="Import CSV"
           subtitle="Add transactions from a bank export"
           onPress={() => router.push('/import')}
+          divider
+        />
+        <ListRow
+          title="Bank connections"
+          subtitle="Optional sync through your own connector"
+          onPress={() => router.push('/bank-connections')}
+          divider
+        />
+        <ListRow
+          title="Recurring payments"
+          subtitle="Confirm detected subscriptions and bills"
+          onPress={() => router.push('/recurring')}
           divider
         />
       </Card>

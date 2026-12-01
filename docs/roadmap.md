@@ -55,14 +55,22 @@ Status legend: ✅ done · 🔜 next · ⏳ later
   - Walk through [the manual test checklist](manual-test-checklist.md) on a device
   - Mobile component tests (jest-expo + React Native Testing Library) to automate parts of it
 
-## Phase 4: Banking integration ⏳
+## Phase 4: Banking integration ✅ (mock mode; real Plaid pending keys)
 
-- `services/bank-connector`: minimal server holding Plaid credentials. It performs the
-  `link_token` and `public_token` exchanges and never stores transactions longer than needed
-- Explicit, per-account opt-in; sync status; disconnect and revoke; local data deletion as a
-  separate action
-- Recurring payment detection (merchant normalization, interval and amount consistency,
-  confidence scores, user confirmation)
+- ✅ Recurring payment detection (merchant normalization, interval and amount consistency,
+  confidence scores), with confirm and dismiss decisions, upcoming payments on Home, and monthly
+  totals
+- ✅ `services/bank-connector`: local, stateless server holding Plaid credentials, with a
+  pairing token, a validated shared API contract, exact amount conversion, and a mock bank. See
+  [ADR 0009](decisions/0009-bank-connector.md)
+- ✅ App: connector setup, connect (mock), per-account opt-in, manual sync with an atomic
+  cursor, duplicate and pending handling, balance reconciliation, connection status, and
+  disconnect with revoke plus a separate keep-or-delete choice for data
+- ✅ Access tokens only in device secure storage; removed by "Delete all local data"
+- 🔜 Remaining:
+  - Plaid sandbox keys, then integrate the Plaid Link SDK (native) and test sandbox end to end
+  - TLS between phone and connector before any real bank data
+  - Optional: background sync and webhooks; recurring detection across bank-synced data at scale
 
 ## Phase 5: Local AI ⏳
 
