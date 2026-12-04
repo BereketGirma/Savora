@@ -9,6 +9,7 @@ import {
   beginConnection,
   completeConnection,
   disconnectBank,
+  reconcileTokensAfterRestore,
   syncConnection,
   type TokenStore,
 } from './bank-sync';
@@ -144,6 +145,25 @@ describe('bank connection flow (mock bank)', () => {
     const deleted = await connectMockBank();
     await disconnectBank(repos, client, tokens, deleted.connection.id, { deleteData: true });
     expect((await repos.accounts.list()).length).toBe(2); // only the first connection's accounts remain
+  });
+
+  it('after a restore, flags connections without a token and drops replaced tokens', async () => {
+    const present = await connectMockBank();
+    const missing = await connectMockBank('checking');
+    await tokens.delete(missing.connection.id); // as on a new device: backups carry no tokens
+    tokens.values.set('replaced-connection', 'access-mock-old');
+
+    const result = await reconcileTokensAfterRestore(repos, tokens, [
+      present.connection.id,
+      'replaced-connection',
+    ]);
+    expect(result).toEqual({ needsReconnect: 1 });
+    expect((await repos.bankConnections.get(present.connection.id)).status).toBe('active');
+    expect(await repos.bankConnections.get(missing.connection.id)).toMatchObject({
+      status: 'error',
+      lastError: expect.stringMatching(/access key for this bank is missing/),
+    });
+    expect([...tokens.values.keys()]).toEqual([present.connection.id]);
   });
 
   it('never logs tokens or transaction details on the connector', async () => {

@@ -1,4 +1,4 @@
-import type { Repositories } from '@savora/finance-db';
+import type { BackupInfo, Repositories } from '@savora/finance-db';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import {
   createContext,
@@ -13,10 +13,13 @@ import {
 import {
   DatabaseOpenError,
   deleteAllLocalData,
+  discardStagedRestore,
   type OpenDatabase,
   openEncryptedDatabase,
+  replaceWithStagedRestore,
 } from '@/services/database/open-database';
-import { deleteBankSecrets } from '@/services/bank/secure-tokens';
+import { reconcileTokensAfterRestore } from '@/services/bank/bank-sync';
+import { deleteBankSecrets, secureTokenStore } from '@/services/bank/secure-tokens';
 import { useDataVersion } from '@/stores/data-version';
 
 export type DatabaseState =
@@ -28,6 +31,14 @@ interface DatabaseContextValue {
   state: DatabaseState;
   /** Closes the database, deletes it and its key, and opens a fresh empty one. */
   resetAllData: () => Promise<void>;
+  /** Verifies a backup and stages it. Local data is not changed until `confirmRestore`. */
+  stageRestore: (backupPath: string, passphrase: string) => Promise<BackupInfo>;
+  /**
+   * Replaces all local data with the staged backup. The app shows the unlocking screen while
+   * this runs, so the calling screen unmounts; report the outcome with an alert.
+   */
+  confirmRestore: () => Promise<{ needsReconnect: number }>;
+  cancelRestore: () => void;
 }
 
 const DatabaseContext = createContext<DatabaseContextValue | null>(null);
@@ -97,7 +108,51 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
     bump();
   }, [apply, bump]);
 
-  const value = useMemo(() => ({ state, resetAllData }), [state, resetAllData]);
+  const stageRestore = useCallback(async (backupPath: string, passphrase: string) => {
+    const current = databaseRef.current;
+    if (!current) throw new Error('Database is not open');
+    return current.stageRestore(backupPath, passphrase);
+  }, []);
+
+  const confirmRestore = useCallback(async () => {
+    const current = databaseRef.current;
+    if (!current) throw new Error('Database is not open');
+    const previousConnectionIds = (
+      await current.repositories.bankConnections.list().catch(() => [])
+    ).map((c) => c.id);
+    apply({ status: 'opening' });
+    await current.close();
+    let restored: OpenDatabase;
+    try {
+      restored = await replaceWithStagedRestore();
+    } catch (error) {
+      // The previous database was put back; reopen it.
+      apply(await open());
+      bump();
+      throw error;
+    }
+    const result = await reconcileTokensAfterRestore(
+      restored.repositories,
+      secureTokenStore,
+      previousConnectionIds,
+    ).catch(() => ({ needsReconnect: 0 }));
+    apply({ status: 'ready', database: restored });
+    bump();
+    return result;
+  }, [apply, bump]);
+
+  const cancelRestore = useCallback(() => {
+    try {
+      discardStagedRestore();
+    } catch {
+      // Best effort; the next launch removes it too.
+    }
+  }, []);
+
+  const value = useMemo(
+    () => ({ state, resetAllData, stageRestore, confirmRestore, cancelRestore }),
+    [state, resetAllData, stageRestore, confirmRestore, cancelRestore],
+  );
   return <DatabaseContext.Provider value={value}>{children}</DatabaseContext.Provider>;
 }
 

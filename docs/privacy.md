@@ -12,6 +12,7 @@ data off the device must update this document **before** it ships.
 | Where is the key?                              | `expo-secure-store` (iOS Keychain / Android Keystore-backed), `WHEN_UNLOCKED_THIS_DEVICE_ONLY`. It is never written to logs, files, or the database.                                                                 |
 | What leaves the device?                        | **Nothing**, unless you connect a bank. Then only what is listed under "Bank connections" below goes to your own connector. CSV files are read locally, and the picker's cached copy is deleted right after reading. |
 | Backups                                        | Android Auto Backup is disabled for the app. iOS device backups may include the **encrypted** database file; the key is device-only and is not restored to other devices.                                            |
+| Savora backup files                            | Only when you create one: a passphrase-encrypted SQLCipher file handed to the share sheet, where you choose its destination. No bank tokens inside. See "Backup files" below.                                        |
 | Analytics, telemetry, crash reporting, or ads? | None. None of these SDKs are installed.                                                                                                                                                                              |
 | AI services?                                   | None.                                                                                                                                                                                                                |
 | Demo data                                      | Fictional, in-memory, opt-in, and always shown under a "DEMO DATA" banner. Never written to the database.                                                                                                            |
@@ -41,6 +42,27 @@ Design: [ADR 0006](decisions/0006-encrypted-local-database.md).
    text. The same search found plaintext in a control, unencrypted database.
 
 This check is manual. It has not yet been repeated on Android or on a physical device.
+
+## Backup files
+
+Design: [ADR 0010](decisions/0010-encrypted-backup.md). Settings → Backup and restore.
+
+- A backup is written by SQLCipher's `sqlcipher_export` into a new file keyed with your
+  passphrase (PBKDF2-HMAC-SHA512, random salt, AES-256, per-page HMAC). The passphrase is bound
+  as a parameter, never stored, and cannot be recovered.
+- The file is created in the app's cache, given to the share sheet, and deleted when the sheet
+  closes. Where it goes next (Files, AirDrop, a drive) is your choice; Savora sends it nowhere.
+- Backups contain no Plaid access tokens and no connector settings.
+- Restoring verifies the file, shows what it contains, and replaces local data only after you
+  confirm. The restored data is re-encrypted with this device's key.
+
+**Verification (2026-12-03):** `sh scripts/sqlcipher-backup-check/run.sh` compiles the SQLCipher
+4.17.0 amalgamation vendored by expo-sqlite (CommonCrypto, as on iOS) and runs the backup SQL.
+All checks passed: the backup contains no plaintext marker, schema text, or SQLite header;
+plain SQLite cannot read it; a wrong passphrase is rejected without affecting the live database;
+the correct one restores all rows and indexes into a staging file that opens only with the device
+key. The full create → share → restore flow on a device is in the
+[manual checklist](manual-test-checklist.md) and has not been run yet.
 
 ## Principles
 

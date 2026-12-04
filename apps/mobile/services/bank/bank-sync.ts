@@ -13,6 +13,37 @@ export interface TokenStore {
 /** Stops runaway pagination; Plaid pages hold up to 500 transactions. */
 const MAX_SYNC_PAGES = 100;
 
+const MISSING_TOKEN_MESSAGE =
+  'The access key for this bank is missing. Disconnect and connect it again.';
+
+/**
+ * Runs after a backup is restored. Backups never contain access tokens, so restored connections
+ * whose token is not on this device are marked as needing reconnection, and tokens belonging to
+ * connections that the restore replaced are deleted. Those replaced connections are not revoked
+ * at the bank (the connector may be unreachable); the restore screen says so beforehand.
+ */
+export async function reconcileTokensAfterRestore(
+  repos: Repositories,
+  tokens: TokenStore,
+  previousConnectionIds: readonly string[],
+): Promise<{ needsReconnect: number }> {
+  const restored = await repos.bankConnections.list();
+  const restoredIds = new Set(restored.map((connection) => connection.id));
+  await Promise.all(
+    previousConnectionIds
+      .filter((id) => !restoredIds.has(id))
+      .map((id) => tokens.delete(id).catch(() => undefined)),
+  );
+  let needsReconnect = 0;
+  for (const connection of restored) {
+    if (connection.status === 'disconnected') continue;
+    if ((await tokens.get(connection.id)) !== null) continue;
+    await repos.bankConnections.markError(connection.id, MISSING_TOKEN_MESSAGE);
+    needsReconnect += 1;
+  }
+  return { needsReconnect };
+}
+
 function safeMessage(error: unknown): string {
   return error instanceof ConnectorError ? error.message : 'Sync failed unexpectedly.';
 }
@@ -84,10 +115,7 @@ export async function syncConnection(
   }
   const accessToken = await tokens.get(connectionId);
   if (!accessToken) {
-    await repos.bankConnections.markError(
-      connectionId,
-      'The access key for this bank is missing. Disconnect and connect it again.',
-    );
+    await repos.bankConnections.markError(connectionId, MISSING_TOKEN_MESSAGE);
     throw new ConnectorError(
       'missing_token',
       'The access key for this bank is missing on this device.',
