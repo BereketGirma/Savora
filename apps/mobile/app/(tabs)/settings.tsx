@@ -101,6 +101,12 @@ export default function SettingsScreen() {
           onPress={() => router.push('/recurring')}
           divider
         />
+        <ListRow
+          title="Backup and restore"
+          subtitle="Passphrase-encrypted file you keep"
+          onPress={() => router.push('/backup')}
+          divider
+        />
       </Card>
       <Button
         label={deleting ? 'Deleting…' : 'Delete all local data'}

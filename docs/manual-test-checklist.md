@@ -109,6 +109,23 @@ Date,Description,Amount
 - [ ] Disconnect, keeping data: the connection disappears and the transactions remain.
       Reconnect, then disconnect and delete data: that account disappears.
 
+## Backup and restore
+
+Needs a development build that includes `expo-sharing` (rebuild with `npm run mobile:ios`).
+
+- [ ] Settings → Backup and restore. A passphrase under 12 characters, or a mismatched
+      confirmation, keeps the button disabled with a clear message.
+- [ ] Create and share backup → Save to Files. The notice shows the account and transaction
+      counts. On a Mac, `sqlite3 <file> "select 1"` fails with `file is not a database`.
+- [ ] Add a test transaction. Restore → choose the file → wrong passphrase: "The passphrase is
+      wrong…", and the data is unchanged.
+- [ ] Correct passphrase: the confirmation shows the counts. Cancel: nothing changes.
+- [ ] Restore again and confirm: the app briefly shows "Unlocking…", returns to Home, and the test
+      transaction is gone (data matches the backup). Goals and categories are intact.
+- [ ] Choose a CSV or other non-backup file: rejected with a clear message.
+- [ ] With a mock bank connected when the backup was made: delete all data, restore the backup.
+      The connection shows "access key … missing" and can be disconnected and reconnected.
+
 ## Data deletion
 
 - [ ] Settings → Delete all local data → confirm. The app returns to empty states.

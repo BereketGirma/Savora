@@ -11,6 +11,7 @@ import { createTransactionRepository } from './repositories/transactions';
 export * from './driver';
 export * from './errors';
 export * from './migrations';
+export * from './backup';
 export * from './default-categories';
 export * from './repositories/accounts';
 export * from './repositories/categories';

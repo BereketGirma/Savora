@@ -27,6 +27,9 @@ npm workspaces monorepo. Current phase: **Phase 4 (banking integration, mock mod
 - `packages/finance-db`: migrations + repositories on the `SqlDriver` interface. Tests use
   `node:sqlite` (`src/test-utils`, never exported). **Migrations are append-only.** Never edit a
   shipped one; add a new version.
+- `finance-db/src/backup.ts`: encrypted backup/restore via `sqlcipher_export` (ADR 0010). Tests
+  emulate `sqlcipher_export` on `node:sqlite`; if you change its SQL, update and run
+  `sh scripts/sqlcipher-backup-check/run.sh` (real SQLCipher, macOS).
 - `services/bank-connector`: optional local Node server (run with `tsx`) holding the Plaid
   secret. **Stateless**: never persist tokens or transactions, and never log bodies (tests
   check this). The app↔connector contract lives in `finance-models/bank-connector-api.ts`;

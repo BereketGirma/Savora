@@ -14,3 +14,4 @@ rewrite accepted ones; supersede them instead.
 | [0007](0007-sql-driver-abstraction.md)                | Repositories behind a minimal SQL driver interface    | Accepted |
 | [0008](0008-savings-optimizer.md)                     | Deterministic savings optimizer                       | Accepted |
 | [0009](0009-bank-connector.md)                        | Local, stateless bank connector; tokens on the device | Accepted |
+| [0010](0010-encrypted-backup.md)                      | Encrypted backup and restore with sqlcipher_export    | Accepted |

@@ -34,7 +34,7 @@ Status legend: ✅ done · 🔜 next · ⏳ later
   - Native date picker
   - Bulk re-categorization UI ("apply to all from this merchant")
   - Automatic transfer matching between imported accounts
-  - Encrypted export/backup design
+  - ✅ Encrypted backup and restore (passphrase, share sheet). See [ADR 0010](decisions/0010-encrypted-backup.md)
 
 ## Phase 3: Savings optimization ✅ (with follow-ups)
 
